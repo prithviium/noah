@@ -42,7 +42,7 @@ and shades of those two, plus one rust accent. Light theme only.
 - **Headings:** `clamp(1.5rem, 3vw, 2rem)` for page titles, `1.125rem` for section titles — same sizes as before, new
   typeface.
 - **Body:** `0.9375rem` (15px), line-height 1.65, letter-spacing `0.02em`, `max-width: 65ch` for prose.
-- **Micro labels:** `0.6875rem`, uppercase, tracking `0.14em`, Muted Indigo — stays in Space Mono even inside an `h3`
+- **Micro labels:** `0.6875rem`, uppercase, tracking `0.14em`, Muted Olive — stays in Space Mono even inside an `h3`
   (that's what the `.eyebrow` exclusion on the display-font rule is for).
 - **Numbers** (scores, KPIs, dates) use `tabular-nums` so columns align; Space Mono's digits read like a retro
   calculator/terminal, which suits the theme.
