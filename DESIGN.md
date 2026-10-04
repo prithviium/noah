@@ -1,9 +1,9 @@
-# Design System: Cognify NOAH — Midnight Indigo & Vanilla Cream
+# Design System: Cognify NOAH — Olive Green & Beige Cream
 
 ## 1. Visual Theme & Atmosphere
-A neobrutalist-retro exam terminal in a strict two-tone theme: heavy Midnight Indigo display type stamped onto Vanilla
-Cream ruled like graph paper, NOAH's particle panel as the indigo half of the pair, one muted blue-violet signal that
-only ever marks what is *live* (the active view, keyboard focus, NOAH speaking, exam progress), and the same asymmetric, no-overlap layout as before — the particle intelligence lives in a
+A neobrutalist-retro exam terminal in a two-tone theme: heavy Olive Green display type stamped onto Beige Cream ruled
+like graph paper, NOAH's particle swarm in deep olive on a light panel, one rust signal that only ever marks what is
+*live* (the active view, keyboard focus, NOAH speaking, exam progress), and the same asymmetric, no-overlap layout as before — the particle intelligence lives in a
 framed panel beside the copy, never behind or under it. Everything but the canvas and the two typefaces is unchanged
 from the system's original "Quiet Examiner" pass: same components, same spacing, same layout rules.
 
@@ -12,23 +12,24 @@ from the system's original "Quiet Examiner" pass: same components, same spacing,
 - **Motion:** 6 — spring-physics reveals and quiet ambient loops; nothing decorative.
 
 ## 2. Color Palette & Roles
-Two colours only — **Vanilla Cream** (#F0E7D5) and **Midnight Indigo** (#212842) — plus tints and shades of those two
-and one accent from the indigo family. Light theme only.
+Two colours — **Beige Cream** (#FFF3D5) and **Olive Green** (#4D694E) — with surfaces, lines and muted text as tints
+and shades of those two, plus one rust accent. Light theme only.
 
-- **Vanilla Cream** (#F0E7D5) — page background: a two-tier ruled grid in indigo at low opacity (a fine 16px sheet under
-  a bolder 96px sheet), fixed to the viewport, reading as graph paper rather than flat colour. Static — nothing animates.
-- **Cream Surface** (#F9F4E8) — panels, modal, dropdowns (a lighter cream, not white)
-- **Cream Sunken** (#E8DEC9) — inputs, transcript well, table hover
-- **Midnight Indigo** (#212842) — primary text, primary button fill, and the particle panels (with cream particles)
-- **Indigo Soft** (#343C5F) — hover state of indigo fills, lead paragraphs
-- **Muted Indigo** (#5B6180) — secondary text, labels, metadata
-- **Cream Line** (#D8CDB3) — 1px structural borders and dividers
-- **Cream Line Strong** (#BFB291) — outline-button borders, dashed drop zone
-- **Signal Periwinkle** (#4A5CA6) — the single accent, a lighter indigo; focus rings, active nav bar, live indicators,
-  progress, the countdown's last 10 seconds, and the particles while NOAH speaks (lifted to a lighter tint on the panel).
-- **Signal Wash** (#DCDCE1) — soft fill behind accent text (the NOAH AI tag)
-- **Status only:** Verdict Green (#2F7D4F / wash #DCE6D0) and Alert Red (#A93A2E / wash #F0D6CA) mark pass/fail results
-  and are semantic, never decorative.
+- **Beige Cream** (#FFF3D5) — page background: a two-tier ruled grid in olive at low opacity (a fine 16px sheet under a
+  bolder 96px sheet), fixed to the viewport, reading as graph paper rather than flat colour. Static — nothing animates.
+- **Cream Surface** (#FFFAEB) — panels, modal, dropdowns, and the particle panels (a lighter cream, not white)
+- **Cream Sunken** (#F6E9C4) — inputs, transcript well, table hover
+- **Olive Green** (#4D694E) — primary text, headings, primary button fill (cream lettering)
+- **Olive Deep** (#3D5440) — hover state of olive fills, lead paragraphs
+- **Muted Olive** (#587357) — secondary text, labels, metadata (4.7:1 on the cream ground)
+- **Cream Line** (#E2D7B4) — 1px structural borders and dividers
+- **Cream Line Strong** (#C8BC94) — outline-button borders, dashed drop zone
+- **Signal Rust** (#B5481A) — the single accent; focus rings, active nav bar, live indicators, progress, the countdown's
+  last 10 seconds, and the particles while NOAH speaks. Never decorative.
+- **Signal Wash** (#F6E0CC) — soft fill behind accent text (the NOAH AI tag)
+- **Status only:** Verdict Green (#2F7D3F / wash #DDEAC6) and Alert Red (#A8263A / wash #F4D6D2) mark pass/fail results
+  and are semantic, never decorative. The green is deliberately brighter than the olive ink so they don't blur.
+- **Particles:** deep olive on the light panel at rest, dim olive-grey mist, rust while NOAH speaks.
 
 ## 3. Typography Rules
 - **Two families.** Display: **Archivo Black** — a single heavy-weight cut (no lighter variant exists to fall back to),
@@ -49,13 +50,13 @@ and one accent from the indigo family. Light theme only.
   Archivo Black's own design, not a CSS weight toggle).
 
 ## 4. Component Stylings
-* **Buttons:** Pills, 44px minimum height. Primary = Midnight Indigo fill with cream text; secondary = Cream Line Strong outline that
+* **Buttons:** Pills, 44px minimum height. Primary = Olive Green fill with cream text; secondary = Cream Line Strong outline that
   darkens on hover. Tactile: 1px push-down and 0.985 scale on press. No glows, no gradients.
 * **Panels:** Cream Surface, 1px Cream Line, generous 1.25–2rem radius, shadows only on floating layers (modal, widget) and
-  tinted indigo, never black. The particle panels are the exception: solid Midnight Indigo. Lists and tables are ruled rows with border-top dividers, not stacks of cards.
-* **Inputs:** Label above, Cream Sunken fill, 0.75rem radius, 2px Signal Periwinkle focus ring with 2px offset. Errors below the field.
+  tinted olive, never black. The particle panels use the same Cream Surface and Cream Line. Lists and tables are ruled rows with border-top dividers, not stacks of cards.
+* **Inputs:** Label above, Cream Sunken fill, 0.75rem radius, 2px Signal Rust focus ring with 2px offset. Errors below the field.
 * **Status badges:** Small pills — green wash for Pass, red wash for Needs Review, Sunken for neutral.
-* **Loading / progress:** Exam progress is a full-width 2px hairline that fills with Signal Periwinkle via `scaleX`.
+* **Loading / progress:** Exam progress is a full-width 2px hairline that fills with Signal Rust via `scaleX`.
 * **Empty states:** A composed, dashed-border panel that says what to do next — never bare "No data".
 
 ## 5. Layout Principles
