@@ -98,3 +98,14 @@ class AttemptAnswer(Base):
     retry_count = Column(Integer, default=0)
 
     attempt = relationship("ExamAttempt", back_populates="answers")
+
+
+class RateLimitEvent(Base):
+    """One counted event (an attempt, a failure) for a rate-limit key. Lives in
+    the database, not process memory, so the limits hold across serverless
+    instances and restarts."""
+    __tablename__ = "rate_limit_events"
+
+    id = Column(String, primary_key=True, default=gen_id)
+    key = Column(String, nullable=False, index=True)
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)

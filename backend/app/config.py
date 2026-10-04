@@ -19,6 +19,13 @@ class Settings(BaseSettings):
     jwt_secret: str
     admin_passkey: str
 
+    # How many reverse proxies sit in front of the app on hosts other than
+    # Vercel (which is detected automatically), so rate limiting can find the
+    # real client IP in X-Forwarded-For. 0 = no proxy: use the socket address.
+    # Leave at 0 unless you know the count — a wrong value lets clients spoof
+    # their IP and sidestep per-IP limits.
+    trusted_proxy_hops: int = 0
+
     # Optional: if unset, grading silently falls back to the keyword-based
     # grader instead of failing the app at startup.
     gemini_api_key: str = ""

@@ -898,6 +898,13 @@ class AppController {
                 } else if (err.status === 401 || err.status === 403 || err.status === 404) {
                     this.closeKioskOverlay();
                     alert(err.message || 'Your exam session is no longer valid. Please log in and start again.');
+                } else if (err.status === 429) {
+                    // Rate limited: wait out the limit instead of re-asking straight away.
+                    const wait = Math.min(Math.max(err.retryAfter || 10, 3), 60);
+                    transcriptBox.innerText = `[Notice] ${err.message} NOAH will ask this question again shortly.`;
+                    setTimeout(() => {
+                        if (s.active && token === s.token) this.deliverKioskQuestion();
+                    }, wait * 1000);
                 } else {
                     const msg = 'NOAH could not reach the grading service. Please answer this question again.';
                     transcriptBox.innerText = `[Notice] ${msg}`;

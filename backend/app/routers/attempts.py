@@ -4,6 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app import ratelimit
 from app.database import get_db
 from app.deps import require_student
 from app.grading import evaluate_answer, evaluate_answer_llm
@@ -14,6 +15,12 @@ from app.schemas import AttemptGradeRequest, AttemptOut, AttemptStart, GradeResu
 router = APIRouter(prefix="/api/attempts", tags=["attempts"])
 
 PASS_MARK = 60
+
+# Per student. Grading calls the (paid) LLM, so both are capped; the limits
+# sit well above real use — an exam grades each question once, and
+# submitting early grades the unanswered ones in one burst.
+START_ATTEMPT_LIMIT = (20, 60 * 60)
+GRADE_LIMIT = (200, 60 * 60)
 
 
 def _own_attempt(db: Session, attempt_id: str, student: User) -> ExamAttempt:
@@ -26,6 +33,7 @@ def _own_attempt(db: Session, attempt_id: str, student: User) -> ExamAttempt:
 
 @router.post("", response_model=AttemptOut)
 def start_attempt(payload: AttemptStart, db: Session = Depends(get_db), student: User = Depends(require_student)):
+    ratelimit.hit(db, f"attempt-start:{student.id}", *START_ATTEMPT_LIMIT)
     paper = db.get(TestPaper, payload.paperId)
     if paper is None or not paper.active:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Paper not found")
@@ -66,6 +74,9 @@ def grade_question(
     paper = db.get(TestPaper, attempt.paper_id)
     if paper is None or question_index >= len(paper.questions):
         raise HTTPException(status.HTTP_409_CONFLICT, "This paper is no longer available")
+
+    # Only calls that would actually reach the grader count.
+    ratelimit.hit(db, f"grade:{student.id}", *GRADE_LIMIT)
 
     # The rubric is read server-side from the DB — never trust a client-supplied one.
     question = paper.questions[question_index]
