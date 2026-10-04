@@ -81,7 +81,7 @@ class UltronParticleCore {
 
         // 1. Scene & Camera
         this.scene = new THREE.Scene();
-        this.scene.fog = new THREE.FogExp2(0xfffaeb, 0.0015);
+        this.scene.fog = new THREE.FogExp2(0xeef5fd, 0.0007);
 
         this.camera = new THREE.PerspectiveCamera(this._fovForAspect(width / height), width / height, 0.1, 2000);
         // Pulled back further than the original boxed layout (was 95) — the
@@ -254,8 +254,8 @@ class UltronParticleCore {
                     base.y + Math.cos(time * 0.12 + seed) * 4,
                     base.z + Math.sin(time * 0.1 + seed * 2) * 4
                 );
-                // Dim olive-grey — background texture, not the main figure.
-                this.color.setHSL(0.34, 0.1, 0.62 + 0.06 * Math.sin(time * 0.5 + seed));
+                // Dim slate mist — background texture, not the main figure.
+                this.color.setHSL(0.6, 0.3, 0.55 + 0.06 * Math.sin(time * 0.5 + seed));
             } else {
                 // NOAH's neural core — a Fibonacci-lattice shell that breathes,
                 // ripples with a signal wave, and turns as a rigid body, ported
@@ -295,16 +295,16 @@ class UltronParticleCore {
 
                 this.target.set(rx, py, rz);
 
-                // Deep olive ink on the light panel at rest; the single rust
-                // accent (#B5481A, hue ~0.047) only asserts itself while NOAH
-                // is speaking — accent marks what is live, nothing else.
+                // Deep blue-slate ink on the glass at rest; the single azure accent
+                // (#1C64F2, hue ~0.617) only asserts itself while NOAH is
+                // speaking — accent marks what is live, nothing else.
                 const pulse = 0.5 + 0.5 * Math.sin(time * 4 + theta * 3);
                 if (this.mode === 'listening') {
-                    this.color.setHSL(0.34, 0.25, 0.1 + pulse * 0.14);
+                    this.color.setHSL(0.6, 0.55, 0.1 + pulse * 0.14);
                 } else if (this.mode === 'speaking') {
-                    this.color.setHSL(0.047, 0.76, 0.4 + pulse * 0.08);
+                    this.color.setHSL(0.617, 0.88, 0.46 + pulse * 0.1);
                 } else {
-                    this.color.setHSL(0.34, 0.22, 0.12 + pulse * 0.12);
+                    this.color.setHSL(0.6, 0.55, 0.1 + pulse * 0.1);
                 }
             }
 

@@ -3,13 +3,13 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#FFF3D5">
+    <meta name="theme-color" content="#E8F1FA">
     <title>NOAH - AI Oral Examiner</title>
 
     <!-- Fonts: preconnected + linked directly so the font fetch never waits on the CSS fetch. -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Black&family=Space+Mono:wght@400&display=swap">
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@300..600&display=swap">
 
     <!-- Design tokens, base styles and components + Tailwind utilities, built
          locally from tailwind.src.css (`npm run build:css`). -->
@@ -30,12 +30,14 @@
     }
     </script>
 </head>
-<body class="min-h-dvh flex flex-col bg-canvas text-ink">
+<body class="min-h-dvh flex flex-col text-ink">
+
+    <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
 
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-full focus:bg-ink focus:px-5 focus:py-3 focus:text-canvas">Skip to content</a>
 
     <!-- Top navigation -->
-    <header class="sticky top-0 z-40 border-b border-line bg-canvas/85 backdrop-blur">
+    <header class="glass-bar top-0 z-40">
         <div class="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8">
             <button type="button" onclick="app.switchView('landing')" class="flex min-h-11 items-center gap-3 text-left">
                 <span class="text-base uppercase tracking-[0.18em] text-ink">Cognify</span>
@@ -67,12 +69,8 @@
         <section id="view-landing" class="view-panel mx-auto grid w-full max-w-6xl flex-grow items-center gap-10 px-5 py-10 sm:px-8 lg:min-h-[calc(100dvh-4rem)] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-8 lg:py-0">
 
             <div id="landingHeroContent" class="flex flex-col items-start gap-7">
-                <div data-reveal class="eyebrow inline-flex items-center gap-2.5 rounded-full border border-line bg-surface px-3.5 py-2">
-                    <span class="size-2 bg-accent animate-pulse-glow"></span>
-                    <span>NOAH audio neural engine · active</span>
-                </div>
 
-                <h1 data-reveal class="text-[clamp(4.5rem,13vw,7rem)] uppercase leading-[0.9] tracking-[0.04em]">NOAH</h1>
+                <h1 data-reveal class="text-[clamp(3.5rem,12vw,6rem)] uppercase leading-[0.95] tracking-[-0.02em]">NOAH</h1>
 
                 <p data-reveal class="max-w-[34ch] text-base text-ink-soft">Students answer aloud. NOAH grades what they explain.</p>
 
@@ -81,7 +79,7 @@
                 </div>
             </div>
 
-            <div id="ultronCanvasContainer" class="relative h-[46dvh] w-full overflow-hidden rounded-frame border border-line bg-surface md:h-[min(72dvh,640px)]">
+            <div id="ultronCanvasContainer" class="relative h-[46dvh] w-full overflow-hidden glass rounded-frame md:h-[min(72dvh,640px)]">
                 <canvas id="ultronCanvas" class="block h-full w-full"></canvas>
             </div>
         </section>
@@ -93,7 +91,6 @@
             <div id="studentDetailStep">
                 <header data-reveal class="flex flex-wrap items-end justify-between gap-6 border-b border-line pb-8">
                     <div>
-                        <p class="eyebrow mb-3">Student portal</p>
                         <h2 class="text-[clamp(1.75rem,4vw,2.5rem)] leading-tight">Hello, <span id="displayStudentName" class="text-muted">Student</span></h2>
                         <p class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted">
                             <span id="displayStudentGrade" class="pill">Class 5</span>
@@ -108,11 +105,11 @@
                 </header>
 
                 <div class="grid gap-x-16 gap-y-14 pt-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)]">
-                    <div>
+                    <div class="panel p-6 sm:p-8">
                         <h3 class="eyebrow mb-4">Assigned oral papers</h3>
                         <div id="studentAssignedPapersList"></div>
                     </div>
-                    <div>
+                    <div class="panel p-6 sm:p-8">
                         <h3 class="eyebrow mb-4">Past results</h3>
                         <div id="studentPastResultsList"></div>
                     </div>
@@ -122,11 +119,10 @@
 
             <!-- End-of-exam summary -->
             <div id="examResultStep" class="hidden max-w-3xl">
-                <p class="eyebrow mb-3">Oral examination summary</p>
                 <h2 id="resultPaperTitle" class="text-[clamp(1.5rem,3vw,2rem)] leading-tight">Paper</h2>
                 <p id="resultStudentName" class="mt-1 text-muted">Student</p>
 
-                <div class="mt-10 grid items-end gap-x-14 gap-y-8 border-y border-line py-9 sm:grid-cols-[auto_minmax(0,1fr)]">
+                <div class="panel mt-10 grid items-end gap-x-14 gap-y-8 p-8 sm:grid-cols-[auto_minmax(0,1fr)]">
                     <div>
                         <p class="eyebrow mb-2">Final score</p>
                         <p id="resultScoreDisplay" class="num text-[clamp(4rem,12vw,7rem)] leading-none">0%</p>
@@ -141,7 +137,7 @@
                     </div>
                 </div>
 
-                <div class="mt-8 space-y-7">
+                <div class="panel mt-8 space-y-7 p-8">
                     <div>
                         <p class="eyebrow mb-3">Struggling topics identified</p>
                         <div id="resultStrugglingTopics" class="flex flex-wrap gap-2"></div>
@@ -165,7 +161,6 @@
         <section id="view-staff-dashboard" class="view-panel hidden mx-auto w-full max-w-6xl px-5 py-12 sm:px-8 md:py-16">
             <header data-reveal class="flex flex-wrap items-end justify-between gap-6 pb-8">
                 <div>
-                    <p class="eyebrow mb-3">Admin</p>
                     <h2 class="text-[clamp(1.75rem,4vw,2.5rem)] leading-tight">Management &amp; analytics</h2>
                 </div>
                 <div class="flex items-center gap-2">
@@ -175,20 +170,20 @@
             </header>
 
             <!-- KPI strip: hairlines between cells come from the 1px grid gap over a line-colored ground. -->
-            <dl data-reveal class="grid grid-cols-2 gap-px border-y border-line bg-line lg:grid-cols-4">
-                <div class="min-w-0 bg-canvas py-7 pr-4 sm:pr-8 lg:pl-8 lg:first:pl-0">
+            <dl data-reveal class="grid grid-cols-2 gap-px overflow-hidden rounded-panel border border-white/70 bg-line lg:grid-cols-4">
+                <div class="min-w-0 bg-surface px-6 py-6">
                     <dt class="eyebrow mb-3">Oral tests taken</dt>
                     <dd id="kpiTotalTests" class="num text-4xl">0</dd>
                 </div>
-                <div class="min-w-0 bg-canvas py-7 pl-4 pr-4 sm:pl-8 sm:pr-8 lg:pl-8">
+                <div class="min-w-0 bg-surface px-6 py-6">
                     <dt class="eyebrow mb-3">Class average</dt>
                     <dd id="kpiAvgScore" class="num text-4xl text-ok">0%</dd>
                 </div>
-                <div class="min-w-0 bg-canvas py-7 pr-4 sm:pr-8 lg:pl-8">
+                <div class="min-w-0 bg-surface px-6 py-6">
                     <dt class="eyebrow mb-3">Needs review</dt>
                     <dd id="kpiFlaggedStudents" class="num text-4xl">0</dd>
                 </div>
-                <div class="min-w-0 bg-canvas py-7 pl-4 pr-4 sm:pl-8 sm:pr-8 lg:pl-8">
+                <div class="min-w-0 bg-surface px-6 py-6">
                     <dt class="eyebrow mb-3">Active papers</dt>
                     <dd id="kpiActivePapers" class="num text-4xl">0</dd>
                 </div>
@@ -197,7 +192,6 @@
             <!-- Paper uploader -->
             <div class="mt-12 grid gap-10 lg:grid-cols-[minmax(0,4fr)_minmax(0,7fr)]">
                 <div>
-                    <p class="eyebrow mb-3">Upload</p>
                     <h3 class="text-xl leading-snug">Test paper, as PDF or photo</h3>
                     <p class="mt-3 max-w-[40ch] text-sm text-muted">NOAH parses the questions so it can ask them aloud, one by one.</p>
                 </div>
@@ -260,7 +254,7 @@
             </div>
 
             <!-- Papers table -->
-            <section class="mt-16">
+            <section class="panel mt-16 p-6 sm:p-8">
                 <h3 class="mb-4 text-lg">Test papers</h3>
                 <div class="relative overflow-x-auto">
                     <table class="w-full min-w-[640px] text-left text-sm">
@@ -280,7 +274,7 @@
             </section>
 
             <!-- Submissions table -->
-            <section class="mt-16">
+            <section class="panel mt-16 p-6 sm:p-8">
                 <h3 class="mb-4 text-lg">Student submissions</h3>
                 <div class="relative overflow-x-auto">
                     <table class="w-full min-w-[760px] text-left text-sm">
@@ -306,7 +300,8 @@
 
     <!-- EXAM KIOSK: NOAH's particle panel beside the question, full screen. -->
     <div id="noahFullScreenKiosk" class="fixed inset-0 z-50 hidden overflow-y-auto bg-canvas" role="dialog" aria-modal="true" aria-labelledby="kioskPaperTitle">
-        <div class="sticky top-0 z-10 bg-canvas/90 backdrop-blur">
+        <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+        <div class="glass-bar top-0 z-10">
             <div class="h-0.5 w-full overflow-hidden bg-line">
                 <div id="kioskProgressBar" class="h-full w-full origin-left bg-accent" style="transform: scaleX(0)"></div>
             </div>
@@ -320,7 +315,7 @@
         </div>
 
         <div class="mx-auto grid max-w-6xl items-start gap-8 px-5 py-8 sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-14">
-            <div id="fullKioskParticleContainer" class="relative h-[34dvh] w-full overflow-hidden rounded-frame border border-line bg-surface lg:sticky lg:top-24 lg:h-[calc(100dvh-10rem)]">
+            <div id="fullKioskParticleContainer" class="relative h-[34dvh] w-full overflow-hidden rounded-frame glass lg:sticky lg:top-24 lg:h-[calc(100dvh-10rem)]">
                 <!-- The particle canvas (#ultronCanvas) is re-parented here during an exam. -->
             </div>
 
@@ -369,7 +364,7 @@
         </div>
 
         <div id="kioskSubmitConfirm" class="fixed inset-0 z-[60] hidden flex items-center justify-center bg-canvas/80 p-4 backdrop-blur-md" role="alertdialog" aria-modal="true" aria-labelledby="kioskConfirmHeading">
-            <div class="panel float-shadow w-full max-w-sm rounded-[1.75rem] p-8 text-center">
+            <div class="panel float-shadow w-full max-w-sm rounded-[1.75rem] bg-white/34 p-8 text-center">
                 <h3 id="kioskConfirmHeading" class="text-xl">Submit your test?</h3>
                 <p id="kioskConfirmText" class="mt-3 text-sm text-muted">Questions you have not answered will be marked incorrect. You cannot change your answers afterwards.</p>
                 <div id="kioskConfirmButtons" class="mt-7 flex flex-col-reverse gap-3 sm:flex-row sm:justify-center"></div>
@@ -379,8 +374,8 @@
 
 
     <!-- AUTH MODAL -->
-    <div id="authModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-canvas/80 p-4 backdrop-blur-md">
-        <div id="authModalPanel" class="panel float-shadow relative w-full max-w-md rounded-[1.75rem] p-8 sm:p-10" role="dialog" aria-modal="true" aria-labelledby="authModalHeading" tabindex="-1">
+    <div id="authModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-[rgb(166_205_248/0.3)] p-4 backdrop-blur-[10px]">
+        <div id="authModalPanel" class="panel float-shadow relative w-full max-w-md rounded-[1.75rem] bg-white/34 p-8 sm:p-10" role="dialog" aria-modal="true" aria-labelledby="authModalHeading" tabindex="-1">
             <button type="button" id="closeAuthModalBtn" class="absolute right-3 top-3 grid size-11 place-items-center text-muted transition hover:text-ink" aria-label="Close">
                 <svg viewBox="0 0 24 24" class="size-5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
             </button>
@@ -469,7 +464,7 @@
 
     <!-- NOAH VOICE WIDGET (students only) -->
     <div id="noahWidgetContainer" class="fixed bottom-5 right-5 z-40 hidden">
-        <button type="button" id="widgetToggleBtn" class="relative grid size-14 place-items-center rounded-full bg-ink text-canvas transition duration-200 hover:scale-105 active:scale-95" aria-label="Open NOAH voice assistant" aria-expanded="false" aria-controls="noahWidgetWindow">
+        <button type="button" id="widgetToggleBtn" class="relative grid size-14 place-items-center rounded-full glass-ink text-white transition duration-200 hover:scale-105 active:scale-95" aria-label="Open NOAH voice assistant" aria-expanded="false" aria-controls="noahWidgetWindow">
             <svg viewBox="0 0 24 24" class="size-7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2M20 14h2M15 13v2M9 13v2"/></svg>
             <span class="absolute right-0 top-0 size-3.5 rounded-full bg-accent">
                 <span class="absolute inset-0 animate-ping rounded-full bg-accent"></span>

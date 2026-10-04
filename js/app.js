@@ -34,6 +34,7 @@ class AppController {
         await this.renderStaffDashboard();
 
         this.setActiveNav(this.currentView);
+        this.bindGlassSheen();
         this.revealIn(document.getElementById(`view-${this.currentView}`));
     }
 
@@ -59,7 +60,26 @@ class AppController {
         );
     }
 
+    // The specular sheen on glass follows the pointer: only the CSS variables
+    // change, so it costs no layout. Skipped on touch and under reduced motion.
+    bindGlassSheen() {
+        if (this.prefersReducedMotion() || !window.matchMedia('(hover: hover)').matches) return;
+        let frame = 0;
+        document.addEventListener('pointermove', (e) => {
+            const el = e.target.closest && e.target.closest('.glass, .panel, .btn, .nav-link');
+            if (!el) return;
+            cancelAnimationFrame(frame);
+            frame = requestAnimationFrame(() => {
+                const r = el.getBoundingClientRect();
+                el.style.setProperty('--mx', `${e.clientX - r.left}px`);
+                el.style.setProperty('--my', `${e.clientY - r.top}px`);
+            });
+        }, { passive: true });
+    }
+
     setActiveNav(viewName) {
+        // Drives the board's hue (see :root[data-view] in tailwind.src.css).
+        document.documentElement.dataset.view = viewName;
         document.querySelectorAll('[data-view-target]').forEach(btn => {
             if (btn.getAttribute('data-view-target') === viewName) {
                 btn.setAttribute('aria-current', 'page');
@@ -1213,7 +1233,7 @@ class AppController {
                     <tr class="border-b border-line transition hover:bg-sunken">
                         <td class="whitespace-nowrap py-4 pr-4">${this.esc(r.studentName)}<span class="block text-xs text-muted">${this.esc(r.studentId)} · ${this.esc(r.gradeLevel)}</span></td>
                         <td class="py-4 pr-4">${this.esc(r.testTitle)}</td>
-                        <td class="num py-4 pr-4 text-muted">${this.esc(r.date)}</td>
+                        <td class="num whitespace-nowrap py-4 pr-4 text-muted">${this.esc(r.date)}</td>
                         <td class="num py-4 pr-4 ${r.score >= 80 ? 'text-ok' : r.score >= 60 ? 'text-ink' : 'text-muted'}">${this.esc(r.score)}%</td>
                         <td class="py-4 pr-4"><span class="pill ${r.status === 'Pass' ? 'pill-ok' : 'pill-bad'}">${this.esc(r.status)}</span></td>
                         <td class="py-4 pr-4 text-xs text-muted">${this.esc(r.strugglingTopics.join(', ') || 'None')}</td>
