@@ -17,20 +17,23 @@
        headline punch comes from the typeface itself, not font-weight. */
     --font-display: 'Archivo Black', 'Arial Black', sans-serif;
 
-    --color-canvas: #F4EEE1;
-    --color-surface: #FFFFFF;
-    --color-sunken: #F4F4F5;
-    --color-ink: #18181B;
-    --color-ink-soft: #27272A;
-    --color-muted: #71717A;
-    --color-line: #E4E4E7;
-    --color-line-strong: #D4D4D8;
-    --color-accent: #C8501B;
-    --color-accent-wash: #FBEEE7;
+    /* Two-tone theme: Vanilla Cream (#F0E7D5) ground, Midnight Indigo
+       (#212842) ink. Every other value is a tint or shade of one of those
+       two, so the page stays strictly cream + indigo. */
+    --color-canvas: #F0E7D5;
+    --color-surface: #F9F4E8;
+    --color-sunken: #E8DEC9;
+    --color-ink: #212842;
+    --color-ink-soft: #343C5F;
+    --color-muted: #5B6180;
+    --color-line: #D8CDB3;
+    --color-line-strong: #BFB291;
+    --color-accent: #4A5CA6;
+    --color-accent-wash: #DCDCE1;
     --color-ok: #2F7D4F;
-    --color-ok-wash: #E8F3EC;
-    --color-bad: #B4372E;
-    --color-bad-wash: #F9E9E7;
+    --color-ok-wash: #DCE6D0;
+    --color-bad: #A93A2E;
+    --color-bad-wash: #F0D6CA;
 
     --radius-panel: 1.25rem;
     --radius-frame: 2rem;
@@ -45,17 +48,17 @@
     }
 
     body {
-        /* Retro blueprint canvas: warm parchment (not white) under a two-tier
+        /* Retro blueprint canvas: vanilla cream (not white) under a two-tier
            ruled grid — a fine 16px sheet under a bolder 96px sheet, both just
            tints of ink. Reads as graph-paper/schematic, the classic
            neobrutalist-retro-tech ground, and pairs with the mono body face.
            Flat + static: no gradient blur, nothing animates. */
         background-color: var(--color-canvas);
         background-image:
-            repeating-linear-gradient(0deg, rgba(24, 24, 27, 0.07) 0 1px, transparent 1px 96px),
-            repeating-linear-gradient(90deg, rgba(24, 24, 27, 0.07) 0 1px, transparent 1px 96px),
-            repeating-linear-gradient(0deg, rgba(24, 24, 27, 0.035) 0 1px, transparent 1px 16px),
-            repeating-linear-gradient(90deg, rgba(24, 24, 27, 0.035) 0 1px, transparent 1px 16px);
+            repeating-linear-gradient(0deg, rgba(33, 40, 66, 0.08) 0 1px, transparent 1px 96px),
+            repeating-linear-gradient(90deg, rgba(33, 40, 66, 0.08) 0 1px, transparent 1px 96px),
+            repeating-linear-gradient(0deg, rgba(33, 40, 66, 0.04) 0 1px, transparent 1px 16px),
+            repeating-linear-gradient(90deg, rgba(33, 40, 66, 0.04) 0 1px, transparent 1px 16px);
         background-attachment: fixed;
         color: var(--color-ink);
         font-family: var(--font-sans);
@@ -174,7 +177,7 @@
         transition: border-color 0.2s ease, background-color 0.2s ease;
     }
     .field::placeholder {
-        color: #A1A1AA;
+        color: #8A8DA3;
     }
     .field:hover {
         border-color: var(--color-line-strong);
@@ -188,7 +191,7 @@
         border-radius: var(--radius-panel);
     }
     .float-shadow {
-        box-shadow: 0 24px 60px -28px rgba(24, 24, 27, 0.35);
+        box-shadow: 0 24px 60px -28px rgba(33, 40, 66, 0.35);
     }
 
     /* Ruled list rows — used instead of stacks of cards. */

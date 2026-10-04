@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="theme-color" content="#FAFAFA">
+    <meta name="theme-color" content="#F0E7D5">
     <title>NOAH - AI Oral Examiner</title>
 
     <!-- Fonts: preconnected + linked directly so the font fetch never waits on the CSS fetch. -->
@@ -81,7 +81,7 @@
                 </div>
             </div>
 
-            <div id="ultronCanvasContainer" class="relative h-[46dvh] w-full overflow-hidden rounded-frame border border-line bg-surface md:h-[min(72dvh,640px)]">
+            <div id="ultronCanvasContainer" class="relative h-[46dvh] w-full overflow-hidden rounded-frame border border-ink bg-ink md:h-[min(72dvh,640px)]">
                 <canvas id="ultronCanvas" class="block h-full w-full"></canvas>
             </div>
         </section>
@@ -320,7 +320,7 @@
         </div>
 
         <div class="mx-auto grid max-w-6xl items-start gap-8 px-5 py-8 sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-14">
-            <div id="fullKioskParticleContainer" class="relative h-[34dvh] w-full overflow-hidden rounded-frame border border-line bg-surface lg:sticky lg:top-24 lg:h-[calc(100dvh-10rem)]">
+            <div id="fullKioskParticleContainer" class="relative h-[34dvh] w-full overflow-hidden rounded-frame border border-ink bg-ink lg:sticky lg:top-24 lg:h-[calc(100dvh-10rem)]">
                 <!-- The particle canvas (#ultronCanvas) is re-parented here during an exam. -->
             </div>
 
