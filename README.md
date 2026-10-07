@@ -1,6 +1,6 @@
-# Cognify NOAH
+# NOAH
 
-NOAH is an AI oral examiner. It asks a test paper's questions aloud, listens to the student's spoken answer, and grades it on the server against a rubric the student never sees.
+NOAH is an AI oral examiner. It asks a questions aloud, listens to the student's spoken answer, and grades it on the server against a rubric the student never sees.
 
 - **Students** sit an exam in full screen: NOAH reads each question, then listens for 60 seconds (or until the student presses *Next question*). Answers can also be typed.
 - **Teachers** upload a test paper as a PDF or photo, review every student's result, and export the results as CSV.
