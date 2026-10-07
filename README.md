@@ -1,0 +1,88 @@
+# Cognify NOAH
+
+NOAH is an AI oral examiner. It asks a test paper's questions aloud, listens to the student's spoken answer, and grades it on the server against a rubric the student never sees.
+
+- **Students** sit an exam in full screen: NOAH reads each question, then listens for 60 seconds (or until the student presses *Next question*). Answers can also be typed.
+- **Teachers** upload a test paper as a PDF or photo, review every student's result, and export the results as CSV.
+- **Results are computed on the server** from the answers it graded itself, so a score cannot be forged from the browser.
+
+A live particle swarm shows whether NOAH is asking, listening or speaking.
+
+## Tech stack
+
+| Layer | What |
+|---|---|
+| Backend | FastAPI, SQLAlchemy, JWT auth (SQLite locally, Postgres in production) |
+| Grading | Gemini (optional), with a deterministic keyword grader as the fallback |
+| Frontend | Vanilla JS, Tailwind CSS v4 (compiled locally), Three.js, Motion |
+| Voice | Browser Web Speech API (speech-to-text and text-to-speech) |
+| Paper parsing | PDF.js and Tesseract.js OCR, loaded only when an admin uploads |
+| Hosting | Vercel (static files plus a serverless function in `api/`) |
+
+## Run it locally
+
+You need Python 3.12 and Node.
+
+```bash
+# 1. Backend
+python3.12 -m venv backend/venv
+backend/venv/bin/pip install -r backend/requirements.txt
+```
+
+Create `backend/.env` (it is gitignored):
+
+```
+JWT_SECRET=choose-a-long-random-string
+ADMIN_PASSKEY=choose-an-admin-passkey
+# Optional
+GEMINI_API_KEY=
+DATABASE_URL=            # defaults to a local SQLite file, backend/noah.db
+TRUSTED_PROXY_HOPS=0     # proxies in front of the app (see Rate limiting)
+```
+
+`JWT_SECRET` and `ADMIN_PASSKEY` have no defaults: the app refuses to start without them.
+
+```bash
+# 2. Front-end styles (only needed after changing tailwind.src.css or markup classes)
+npm install
+npm run build:css
+
+# 3. Start the server (serves the API and the front end)
+backend/venv/bin/uvicorn app.main:app --app-dir backend --reload --port 8000
+```
+
+Open http://localhost:8000. Sign in as a student after creating an account, or as an admin with the passkey from `.env`.
+
+## Project layout
+
+```
+index.html              the single page: landing, student portal, admin dashboard, exam, modals
+js/                     app controller, auth, API client, voice engine, particle visualizer, paper parser
+tailwind.src.css        design tokens and components (compiled to tailwind.css)
+backend/app/            FastAPI app: routers (auth, papers, attempts, results), models, grading, rate limiting
+api/index.py            Vercel entry point that re-exports the FastAPI app
+requirements.txt        production dependencies used by Vercel
+backend/requirements.txt  local and server dependencies (adds uvicorn)
+PRODUCT.md, DESIGN.md   product context and the design system
+```
+
+## How an exam works
+
+1. The student starts a paper; the server creates an *attempt* and snapshots the paper.
+2. For each question the browser sends the transcript; the server grades it against the stored rubric and records the result. Each question can be graded once per attempt.
+3. Finishing the attempt builds the final result from the stored grades. There is no endpoint for submitting a score.
+
+## Security notes
+
+- Answer keys (keywords and accepted answers) are never sent to student browsers.
+- Passwords are hashed with bcrypt; sessions are signed JWTs kept in `sessionStorage`, so closing the tab logs out.
+- Login, signup, admin login, starting an exam and grading are rate limited, with the counters stored in the database so they hold on serverless hosting. Set `TRUSTED_PROXY_HOPS` if you deploy behind reverse proxies other than Vercel.
+- The admin passkey is one shared secret, not per-person accounts.
+
+## Browser support
+
+Voice answers need a Chromium-based browser (Chrome, Edge). Other browsers can still take exams by typing; NOAH tells the student so before the first question.
+
+## Deploying
+
+The repo is set up for Vercel: static files are served by the platform and `api/index.py` runs the backend. Set `JWT_SECRET`, `ADMIN_PASSKEY`, `DATABASE_URL` (Postgres) and optionally `GEMINI_API_KEY` as environment variables.
