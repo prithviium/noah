@@ -343,15 +343,40 @@
     :root { transition: none; }
 }
 
-/* On phones the wide tables scroll sideways inside their pane; a soft edge
-   shadow shows there is more. The shadows ride the scroll, so they vanish
-   when the table fits. */
-@media (max-width: 1023px) {
-    .relative.overflow-x-auto {
-        background:
-            radial-gradient(farthest-side at 0 50%, rgb(20 33 59 / 0.2), transparent) left center / 0.9rem 100% no-repeat scroll,
-            radial-gradient(farthest-side at 100% 50%, rgb(20 33 59 / 0.2), transparent) right center / 0.9rem 100% no-repeat scroll;
+/* On phones each table row stacks into a labelled list (labels come from
+   each cell's data-label), so nothing needs sideways scrolling. */
+@media (max-width: 767px) {
+    .stack-table thead {
+        position: absolute;
+        width: 1px; height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
     }
+    .stack-table, .stack-table tbody, .stack-table tr {
+        display: block;
+        width: 100%;
+    }
+    .stack-table tr { padding: 0.75rem 0; }
+    .stack-table td {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 1rem;
+        width: 100%;
+        padding: 0.3rem 0 !important;
+        text-align: right;
+        white-space: normal !important;
+    }
+    .stack-table td::before {
+        content: attr(data-label);
+        flex-shrink: 0;
+        font-size: 0.8125rem;
+        font-weight: 500;
+        color: var(--color-muted);
+        text-align: left;
+    }
+    .stack-table td[colspan] { display: block; text-align: center; }
+    .stack-table td[colspan]::before { content: none; }
 }
 
 /* Browser surfaces themed to the glass. */

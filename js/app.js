@@ -1207,12 +1207,12 @@ class AppController {
             } else {
                 papersTbody.innerHTML = papers.map(p => `
                     <tr class="border-b border-line transition hover:bg-sunken">
-                        <td class="py-4 pr-4">${this.esc(p.title)}</td>
-                        <td class="py-4 pr-4 text-muted">${this.esc(subjectsById[p.subjectId] || '—')}</td>
-                        <td class="py-4 pr-4 text-muted">${this.esc(p.gradeLevel)}</td>
-                        <td class="num py-4 pr-4 text-muted">${p.questions.length}</td>
-                        <td class="py-4 pr-4"><span class="pill ${p.active ? 'pill-ok' : ''}">${p.active ? 'Active' : 'Inactive'}</span></td>
-                        <td class="py-2 text-right"><button type="button" data-delete-paper="${this.esc(p.id)}" class="btn btn-danger btn-sm">Remove</button></td>
+                        <td data-label="Title" class="py-4 pr-4">${this.esc(p.title)}</td>
+                        <td data-label="Subject" class="py-4 pr-4 text-muted">${this.esc(subjectsById[p.subjectId] || '—')}</td>
+                        <td data-label="Grade" class="py-4 pr-4 text-muted">${this.esc(p.gradeLevel)}</td>
+                        <td data-label="Questions" class="num py-4 pr-4 text-muted">${p.questions.length}</td>
+                        <td data-label="Status" class="py-4 pr-4"><span class="pill ${p.active ? 'pill-ok' : ''}">${p.active ? 'Active' : 'Inactive'}</span></td>
+                        <td data-label="" class="py-2 text-right"><button type="button" data-delete-paper="${this.esc(p.id)}" class="btn btn-danger btn-sm">Remove</button></td>
                     </tr>
                 `).join('');
             }
@@ -1231,13 +1231,13 @@ class AppController {
                     const note = r.pronunciationNote || '';
                     return `
                     <tr class="border-b border-line transition hover:bg-sunken">
-                        <td class="whitespace-nowrap py-4 pr-4">${this.esc(r.studentName)}<span class="block text-xs text-muted">${this.esc(r.studentId)} · ${this.esc(r.gradeLevel)}</span></td>
-                        <td class="py-4 pr-4">${this.esc(r.testTitle)}</td>
-                        <td class="num whitespace-nowrap py-4 pr-4 text-muted">${this.esc(r.date)}</td>
-                        <td class="num py-4 pr-4 ${r.score >= 80 ? 'text-ok' : r.score >= 60 ? 'text-ink' : 'text-muted'}">${this.esc(r.score)}%</td>
-                        <td class="py-4 pr-4"><span class="pill ${r.status === 'Pass' ? 'pill-ok' : 'pill-bad'}">${this.esc(r.status)}</span></td>
-                        <td class="py-4 pr-4 text-xs text-muted">${this.esc(r.strugglingTopics.join(', ') || 'None')}</td>
-                        <td class="py-4 text-xs ${note.includes('FLAGGED') ? 'text-bad' : 'text-muted'}">${this.esc(note)}</td>
+                        <td data-label="Student" class="whitespace-nowrap py-4 pr-4"><div>${this.esc(r.studentName)}<span class="block text-xs text-muted">${this.esc(r.studentId)} · ${this.esc(r.gradeLevel)}</span></div></td>
+                        <td data-label="Test" class="py-4 pr-4">${this.esc(r.testTitle)}</td>
+                        <td data-label="Date" class="num whitespace-nowrap py-4 pr-4 text-muted">${this.esc(r.date)}</td>
+                        <td data-label="Score" class="num py-4 pr-4 ${r.score >= 80 ? 'text-ok' : r.score >= 60 ? 'text-ink' : 'text-muted'}">${this.esc(r.score)}%</td>
+                        <td data-label="Status" class="py-4 pr-4"><span class="pill ${r.status === 'Pass' ? 'pill-ok' : 'pill-bad'}">${this.esc(r.status)}</span></td>
+                        <td data-label="Struggling topics" class="py-4 pr-4 text-xs text-muted">${this.esc(r.strugglingTopics.join(', ') || 'None')}</td>
+                        <td data-label="Audio clarity" class="py-4 text-xs ${note.includes('FLAGGED') ? 'text-bad' : 'text-muted'}">${this.esc(note)}</td>
                     </tr>`;
                 }).join('');
             }
