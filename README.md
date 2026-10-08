@@ -29,7 +29,7 @@ python3.12 -m venv backend/venv
 backend/venv/bin/pip install -r backend/requirements.txt
 ```
 
-Create `backend/.env` (it is gitignored):
+Copy `backend/.env.example` to `backend/.env` (it is gitignored) and fill it in:
 
 ```
 JWT_SECRET=choose-a-long-random-string
