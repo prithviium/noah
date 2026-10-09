@@ -12,14 +12,15 @@
    is live. Solid tokens stay solid; "surface" and "sunken" are glass fills. */
 @theme static {
     --font-sans: 'Manrope', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-    --font-mono: 'Manrope', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --font-serif: 'Instrument Serif', 'Newsreader', 'Playfair Display', Georgia, serif;
+    --font-mono: 'Geist Mono', 'SF Mono', 'JetBrains Mono', ui-monospace, monospace;
 
     --color-canvas: #E8F1FA;
     --color-surface: rgb(255 255 255 / 0.38);
     --color-sunken: rgb(20 33 59 / 0.05);
-    --color-ink: #14213B;
-    --color-ink-soft: #2A3A5A;
-    --color-muted: #2F4469;
+    --color-ink: #1B1D20;
+    --color-ink-soft: #2F3437;
+    --color-muted: #50555A;
     --color-line: rgb(20 33 59 / 0.10);
     --color-line-strong: rgb(20 33 59 / 0.24);
     --color-accent: #1553D6;
@@ -29,8 +30,8 @@
     --color-bad: #B3263E;
     --color-bad-wash: rgb(179 38 62 / 0.12);
 
-    --radius-panel: 1.5rem;
-    --radius-frame: 2rem;
+    --radius-panel: 0.75rem;
+    --radius-frame: 1rem;
 
     --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -74,6 +75,13 @@
         font-weight: 500;
         letter-spacing: -0.02em;
         text-wrap: balance;
+    }
+    /* Editorial serif for headings; small labels stay sans. */
+    h1, h2, h3:not(.eyebrow):not(#kioskPaperTitle) {
+        font-family: var(--font-serif);
+        font-weight: 400;
+        letter-spacing: -0.03em;
+        line-height: 1.1;
     }
 
     ::selection {
@@ -149,7 +157,7 @@
             inset 0 1px 0 rgb(255 255 255 / 0.95),
             inset 0 0 0 1px rgb(255 255 255 / 0.22),
             inset 0 -14px 28px -18px rgb(20 33 59 / 0.18),
-            0 22px 50px -24px rgb(16 40 90 / 0.45);
+            0 18px 44px -26px rgb(27 29 32 / 0.16);
     }
     .glass { border-radius: var(--radius-frame); background: rgb(255 255 255 / 0.22); }
     .panel { border-radius: var(--radius-panel); }
@@ -201,11 +209,22 @@
     }
 
     .eyebrow {
-        font-size: 0.8125rem;
+        font-family: var(--font-mono);
+        font-size: 0.6875rem;
         line-height: 1.4;
         font-weight: 500;
-        letter-spacing: 0.005em;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
         color: var(--color-muted);
+    }
+
+    kbd {
+        font-family: var(--font-mono);
+        font-size: 0.75rem;
+        padding: 0.05rem 0.4rem;
+        border: 1px solid rgb(27 29 32 / 0.14);
+        border-radius: 4px;
+        background: rgb(247 246 243 / 0.8);
     }
 
     .num {
@@ -234,27 +253,15 @@
     .btn:active { transform: translateY(1px) scale(0.985); }
     .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
 
-    /* Smoked navy glass: the one primary action on any screen. */
+    /* Flat charcoal: the one primary action on any screen. Still a pill. */
     .btn-primary, .glass-ink {
         color: #fff;
-        background: linear-gradient(180deg, rgb(48 74 124 / 0.9) 0%, rgb(20 33 59 / 0.94) 100%);
-        border-color: rgb(255 255 255 / 0.28);
-        -webkit-backdrop-filter: blur(14px) saturate(1.6);
-        backdrop-filter: blur(14px) saturate(1.6);
-        box-shadow:
-            inset 0 1px 0 rgb(255 255 255 / 0.42),
-            inset 0 -1px 0 rgb(0 0 0 / 0.22),
-            0 10px 22px -10px rgb(20 33 59 / 0.6);
+        background: #111;
+        border-color: #111;
+        box-shadow: none;
     }
-    .btn-primary:hover:not(:disabled), .glass-ink:hover {
-        box-shadow:
-            inset 0 1px 0 rgb(255 255 255 / 0.5),
-            inset 0 -1px 0 rgb(0 0 0 / 0.22),
-            0 14px 26px -10px rgb(20 33 59 / 0.65);
-    }
-
-    /* A dark pane keeps its depth: the white sheen is toned down on it. */
-    .btn-primary::before, .glass-ink::before { opacity: 0.4; }
+    .btn-primary:hover:not(:disabled), .glass-ink:hover { background: #333; border-color: #333; }
+    .btn-primary::before, .glass-ink::before { opacity: 0; }
 
     /* Clear glass: secondary actions. */
     .btn-outline, .btn-danger {
@@ -320,19 +327,21 @@
     .pill {
         display: inline-flex;
         align-items: center;
-        padding: 0.125rem 0.75rem;
+        padding: 0.15rem 0.7rem;
         border-radius: 9999px;
-        font-size: 0.8125rem;
+        font-family: var(--font-mono);
+        font-size: 0.6875rem;
         font-weight: 500;
+        letter-spacing: 0.05em;
+        text-transform: uppercase;
         white-space: nowrap;
-        border: 1px solid rgb(255 255 255 / 0.75);
-        background: rgb(255 255 255 / 0.4);
-        color: var(--color-muted);
-        box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.8);
+        border: 0;
+        background: #F1F0EC;
+        color: #5B5E62;
     }
-    .pill-ok { background: rgb(23 96 60 / 0.12); color: var(--color-ok); }
-    .pill-bad { background: rgb(179 38 62 / 0.12); color: var(--color-bad); }
-    .pill-accent { background: rgb(21 83 214 / 0.12); color: var(--color-accent); }
+    .pill-ok { background: #EDF3EC; color: #346538; }
+    .pill-bad { background: #FDEBEC; color: #9F2F2D; }
+    .pill-accent { background: #E1F3FE; color: #1F6C9F; }
 
     /* ---------- Navigation: the current view is the brightest pill ---------- */
     .nav-link {
