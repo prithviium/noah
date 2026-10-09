@@ -81,7 +81,7 @@ class UltronParticleCore {
 
         // 1. Scene & Camera
         this.scene = new THREE.Scene();
-        this.scene.fog = new THREE.FogExp2(0xeef5fd, 0.0007);
+        this.scene.fog = new THREE.FogExp2(0xf4f4f4, 0.0007);
 
         this.camera = new THREE.PerspectiveCamera(this._fovForAspect(width / height), width / height, 0.1, 2000);
         // Pulled back further than the original boxed layout (was 95) — the
@@ -255,7 +255,7 @@ class UltronParticleCore {
                     base.z + Math.sin(time * 0.1 + seed * 2) * 4
                 );
                 // Dim slate mist — background texture, not the main figure.
-                this.color.setHSL(0.6, 0.3, 0.55 + 0.06 * Math.sin(time * 0.5 + seed));
+                this.color.setHSL(0, 0,  0.55 + 0.06 * Math.sin(time * 0.5 + seed));
             } else {
                 // NOAH's neural core — a Fibonacci-lattice shell that breathes,
                 // ripples with a signal wave, and turns as a rigid body, ported
@@ -300,11 +300,11 @@ class UltronParticleCore {
                 // speaking — accent marks what is live, nothing else.
                 const pulse = 0.5 + 0.5 * Math.sin(time * 4 + theta * 3);
                 if (this.mode === 'listening') {
-                    this.color.setHSL(0.6, 0.55, 0.1 + pulse * 0.14);
+                    this.color.setHSL(0, 0, 0.1 + pulse * 0.14);
                 } else if (this.mode === 'speaking') {
-                    this.color.setHSL(0.617, 0.88, 0.46 + pulse * 0.1);
+                    this.color.setHSL(0, 0, 0.30 + pulse * 0.1);
                 } else {
-                    this.color.setHSL(0.6, 0.55, 0.1 + pulse * 0.1);
+                    this.color.setHSL(0, 0, 0.1 + pulse * 0.1);
                 }
             }
 
