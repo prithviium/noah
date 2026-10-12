@@ -112,41 +112,94 @@ class DocumentParser {
             rawText = "1. State the main definition of the topic in your own words.\n2. Explain the process step by step.";
         }
 
-        // Split text by common question delimiters: "Q1.", "Question 1", "1.", "2.", "3.", etc.
+        // Split text by common question delimiters: "Q1.", "Question 1", "1.", "2.", etc.
+        // A solution can follow its question ("Answer: ...", "Solution: ...") or
+        // come in a separate section at the end ("Answer Key" / "Solutions").
+        // Solutions are kept apart from the question text: the question is
+        // what NOAH asks, the solution is what the student's answer is judged by.
         const lines = rawText.split('\n');
-        const rawQuestions = [];
-        let currentQ = '';
+        const qRegex = /^(?:Q\s*(\d+)[:.)]?|Question\s*(\d+)[:.)]?|(\d+)[.)])\s*(.*)/i;
+        const answerMarkRegex = /^(?:correct\s+)?(?:answer|ans|solution|sol|key)\s*[:.\-]\s*(.*)/i;
+        const keyHeadingRegex = /^(?:answer\s*key|answers|solutions?|marking\s*scheme|model\s*answers?)\s*:?\s*$/i;
 
-        const qRegex = /^(Q\d+[:.]?|Question\s*\d+[:.]?|\d+[\.\)])\s*(.*)/i;
+        const entries = [];
+        const keyed = new Map();
+        let current = null;
+        let target = 'question';
+        let inKey = false;
 
         lines.forEach(line => {
             const trimmed = line.trim();
             if (!trimmed || trimmed.startsWith('---')) return;
 
+            if (keyHeadingRegex.test(trimmed)) {
+                inKey = true;
+                current = null;
+                return;
+            }
+
             const match = trimmed.match(qRegex);
             if (match) {
-                if (currentQ) rawQuestions.push(currentQ);
-                currentQ = match[2] || trimmed;
-            } else if (currentQ) {
-                currentQ += ' ' + trimmed;
+                const num = parseInt(match[1] || match[2] || match[3], 10);
+                const rest = match[4] || '';
+                if (inKey) {
+                    current = { num, solution: rest };
+                    keyed.set(num, current);
+                } else {
+                    current = { num, question: rest, solution: '' };
+                    entries.push(current);
+                    target = 'question';
+                    this.splitInlineSolution(current);
+                    if (current.solution) target = 'solution';
+                }
+                return;
+            }
+
+            if (!current) {
+                if (inKey) return;
+                current = { num: entries.length + 1, question: trimmed, solution: '' };
+                entries.push(current);
+                target = 'question';
+                return;
+            }
+
+            if (inKey) {
+                current.solution += ' ' + trimmed;
+                return;
+            }
+
+            const mark = trimmed.match(answerMarkRegex);
+            if (mark) {
+                target = 'solution';
+                current.solution += ' ' + mark[1];
+            } else if (target === 'solution') {
+                current.solution += ' ' + trimmed;
             } else {
-                currentQ = trimmed;
+                current.question += ' ' + trimmed;
+                this.splitInlineSolution(current);
+                if (current.solution) target = 'solution';
             }
         });
 
-        if (currentQ) rawQuestions.push(currentQ);
+        const rawQuestions = entries.map(entry => {
+            const keyedEntry = keyed.get(entry.num);
+            const solution = (entry.solution || (keyedEntry && keyedEntry.solution) || '').replace(/\s+/g, ' ').trim();
+            return { question: entry.question.replace(/\s+/g, ' ').trim(), solution };
+        });
 
         // Filter and sanitize questions
         const structuredQuestions = rawQuestions
-            .filter(q => q.trim().length > 8)
-            .map((qText, idx) => {
-                const cleanText = qText.replace(/^[0-9\.\)\s:]+/, '').trim();
-                const keywords = this.generateKeywords(cleanText);
+            .filter(q => q.question.length > 8)
+            .map((q, idx) => {
+                const cleanText = q.question.replace(/^[0-9\.\)\s:]+/, '').trim();
+                const solution = q.solution;
                 return {
                     id: `q_parsed_${idx + 1}`,
                     text: cleanText.length > 5 ? cleanText : `Question ${idx + 1}: Explain the concept in your own words.`,
-                    acceptedAnswers: [cleanText.toLowerCase().replace(/[^\w\s]/gi, '')],
-                    keywords: keywords,
+                    // The solution is the expected answer; the question text never is.
+                    acceptedAnswers: solution ? [solution.toLowerCase().replace(/[^\w\s]/gi, '')] : [],
+                    keywords: this.generateKeywords(solution || cleanText),
+                    solution,
                     topicTag: this.inferTopic(cleanText, fileName),
                     points: 10
                 };
@@ -170,11 +223,19 @@ class DocumentParser {
         };
     }
 
+    splitInlineSolution(entry) {
+        const at = entry.question.search(/\s(?:correct\s+)?(?:answer|ans|solution|sol)\s*[:\-]\s*/i);
+        if (at < 0) return;
+        const tail = entry.question.slice(at).replace(/^\s*(?:correct\s+)?(?:answer|ans|solution|sol)\s*[:\-]\s*/i, '');
+        entry.question = entry.question.slice(0, at);
+        entry.solution = tail;
+    }
+
     generateKeywords(text) {
         const stopWords = new Set(['what', 'is', 'the', 'a', 'an', 'and', 'or', 'of', 'in', 'to', 'for', 'with', 'on', 'at', 'by', 'from', 'explain', 'describe', 'state', 'how', 'does', 'why']);
         const words = text.toLowerCase().replace(/[^\w\s]/gi, '').split(/\s+/);
         const filtered = words.filter(w => w.length > 3 && !stopWords.has(w));
-        return Array.from(new Set(filtered)).slice(0, 5);
+        return Array.from(new Set(filtered)).slice(0, 8);
     }
 
     inferTopic(text, fileName) {

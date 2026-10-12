@@ -516,6 +516,7 @@ class AppController {
                         <span class="pill">${this.esc(q.topicTag)}</span>
                     </div>
                     <p class="text-sm">${this.esc(q.text)}</p>
+                    <p class="text-xs text-muted">${q.solution ? `Solution: <span class="text-ink-soft">${this.esc(q.solution)}</span>` : 'No solution found: students are judged on keywords from the question.'}</p>
                     <p class="text-xs text-muted">Keywords: <span class="text-ink-soft">${this.esc(q.keywords.join(', '))}</span></p>
                 </div>
             `).join('');
