@@ -28,7 +28,6 @@
     --color-ok: #17603C;
     --color-ok-wash: rgb(31 122 77 / 0.14);
     --color-bad: #9F2F2D;
-    --color-bad-wash: rgb(179 38 62 / 0.12);
 
     --radius-panel: 0.75rem;
     --radius-frame: 1rem;
@@ -200,7 +199,7 @@
 
     /* Anything that still uses the plain surface/sunken utilities (drop zone,
        transcript well, notices) gets the same blur so it reads as glass. */
-    .bg-surface, .bg-sunken, .bg-ok-wash, .bg-bad-wash, .bg-accent-wash {
+    .bg-surface, .bg-sunken, .bg-ok-wash, .bg-accent-wash {
         -webkit-backdrop-filter: blur(14px) saturate(1.5);
         backdrop-filter: blur(14px) saturate(1.5);
     }
@@ -371,17 +370,7 @@
 @keyframes drift-b { to { transform: translate3d(-6rem, 7rem, 0) scale(0.94); } }
 @keyframes drift-c { to { transform: translate3d(5rem, -6rem, 0) scale(1.1); } }
 
-/* Status mark: a small dot that breathes. Transform/opacity only. */
-@keyframes pulseGlow {
-    0%, 100% { opacity: 1; }
-    50% { opacity: 0.35; }
-}
-.animate-pulse-glow {
-    animation: pulseGlow 2s infinite ease-in-out;
-}
-
 @media (prefers-reduced-motion: reduce) {
-    .animate-pulse-glow,
     .animate-ping,
     .aurora i {
         animation: none;
