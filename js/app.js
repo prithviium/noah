@@ -183,6 +183,7 @@ class AppController {
     }
 
     bindNavigationEvents() {
+        document.getElementById('studentDashboardToggle')?.addEventListener('click', () => this.toggleStudentDashboard());
         document.querySelectorAll('[data-view-target]').forEach(btn => {
             btn.addEventListener('click', (e) => {
                 const target = e.currentTarget.getAttribute('data-view-target');
@@ -584,6 +585,7 @@ class AppController {
 
         document.getElementById('displayStudentName').innerText = currentUser.studentName || 'Student';
         document.getElementById('displayStudentGrade').innerText = currentUser.gradeLevel || 'Class 5';
+        this.toggleStudentDashboard(false);
         document.getElementById('displayStudentId').innerText = currentUser.studentId || 'STU-5001';
 
         if (studentPapersList) {
@@ -618,8 +620,75 @@ class AppController {
 
     }
 
+    toggleStudentDashboard(force) {
+        const panel = document.getElementById('studentDashboard');
+        const toggle = document.getElementById('studentDashboardToggle');
+        if (!panel || !toggle) return;
+        const open = typeof force === 'boolean' ? force : panel.classList.contains('hidden');
+        panel.classList.toggle('hidden', !open);
+        toggle.setAttribute('aria-expanded', String(open));
+        toggle.textContent = open ? 'Hide dashboard' : 'Dashboard';
+        if (open) this.revealIn(panel);
+    }
+
+    renderStudentDashboard(results) {
+        const body = document.getElementById('studentDashboardBody');
+        if (!body) return;
+        if (results.length === 0) {
+            body.innerHTML = `<p class="text-sm text-muted">Take your first oral exam and your performance will appear here.</p>`;
+            return;
+        }
+        const scores = results.map(r => Number(r.score) || 0);
+        const avg = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
+        const best = Math.max(...scores);
+        const passed = scores.filter(s => s >= 60).length;
+        const sum = key => results.reduce((t, r) => t + (Number(r[key]) || 0), 0);
+        const correct = sum('correctCount'), partial = sum('partialCount'), wrong = sum('wrongCount');
+        const answered = Math.max(correct + partial + wrong, 1);
+        const pct = n => Math.round((n / answered) * 100);
+
+        const topicCounts = {};
+        results.forEach(r => (r.strugglingTopics || []).forEach(t => { topicCounts[t] = (topicCounts[t] || 0) + 1; }));
+        const topics = Object.entries(topicCounts).sort((a, b) => b[1] - a[1]).slice(0, 4);
+
+        const recent = results.slice(0, 8).reverse();
+        const stat = (label, value) => `<div><dt class="eyebrow mb-1">${label}</dt><dd class="num text-3xl">${value}</dd></div>`;
+
+        body.innerHTML = `
+            <dl class="grid grid-cols-2 gap-6 sm:grid-cols-4">
+                ${stat('Exams taken', results.length)}
+                ${stat('Average', this.esc(avg) + '%')}
+                ${stat('Best score', this.esc(best) + '%')}
+                ${stat('Passed', `${passed}/${results.length}`)}
+            </dl>
+            <div class="mt-8 grid gap-x-12 gap-y-8 md:grid-cols-2">
+                <div>
+                    <p class="eyebrow mb-3">Answers overall</p>
+                    <div class="flex h-2 w-full overflow-hidden rounded-full bg-sunken" role="img" aria-label="${correct} correct, ${partial} partial, ${wrong} wrong">
+                        <span class="bg-ok" style="width:${pct(correct)}%"></span>
+                        <span class="bg-accent opacity-50" style="width:${pct(partial)}%"></span>
+                        <span class="bg-bad" style="width:${pct(wrong)}%"></span>
+                    </div>
+                    <p class="num mt-2 text-xs text-muted">${correct} correct, ${partial} partial, ${wrong} wrong</p>
+                </div>
+                <div>
+                    <p class="eyebrow mb-3">Recent scores</p>
+                    <div class="flex h-16 items-end gap-2">
+                        ${recent.map(r => `<span class="w-full rounded-sm bg-ink-soft/80" style="height:${Math.max(Number(r.score) || 0, 4)}%" title="${this.esc(r.testTitle)}: ${this.esc(r.score)}%"></span>`).join('')}
+                    </div>
+                </div>
+            </div>
+            <div class="mt-8">
+                <p class="eyebrow mb-3">Topics to revisit</p>
+                ${topics.length
+                    ? `<div class="flex flex-wrap gap-2">${topics.map(([t, n]) => `<span class="pill">${this.esc(t)} · ${n}</span>`).join('')}</div>`
+                    : `<p class="text-sm text-muted">No weak topics flagged so far.</p>`}
+            </div>`;
+    }
+
     async renderStudentHistory() {
         const results = await window.dataStore.getResultsForStudent();
+        this.renderStudentDashboard(results);
         const container = document.getElementById('studentPastResultsList');
 
         if (container) {
