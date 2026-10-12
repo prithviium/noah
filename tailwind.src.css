@@ -366,6 +366,59 @@
     }
 }
 
+/* Student performance dashboard: the "Sunlit Paper" surface from
+   DASHBOARD_DESIGN.md. Warm cream cards, GitHub Primer data colours,
+   Geist type, hairline borders, hand-built SVG charts. */
+.dash {
+    --d-ink: #1F2328;
+    --d-soft: #656D76;
+    --d-hair: #D0D7DE;
+    font-family: 'Geist', -apple-system, 'Segoe UI', 'Helvetica Neue', sans-serif;
+    color: var(--d-ink);
+    background:
+        radial-gradient(60% 50% at 0% 0%, rgb(255 196 82 / 0.30) 0%, transparent 72%),
+        radial-gradient(50% 44% at 100% 0%, rgb(255 232 130 / 0.32) 0%, transparent 70%),
+        #FBF9EE;
+    border: 1px solid rgb(214 206 184 / 0.9);
+    border-radius: 12px;
+    box-shadow: 0 1px 2px rgb(90 70 20 / 0.05), 0 14px 32px -12px rgb(150 110 20 / 0.22);
+}
+.dash .eyebrow { color: var(--d-soft); }
+.dash .text-muted { color: var(--d-soft); }
+.dash-card {
+    background: rgb(255 254 249 / 0.88);
+    border: 1px solid rgb(214 206 184 / 0.9);
+    border-radius: 10px;
+    padding: 1rem 1.15rem;
+    box-shadow: 0 1px 2px rgb(90 70 20 / 0.05);
+}
+.dash-stat { font-size: 2rem; line-height: 1.1; font-weight: 500; font-variant-numeric: tabular-nums; }
+.dash-stat-sm { font-size: 1.35rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+.dash-axis { font-family: var(--font-mono); font-size: 9px; fill: var(--d-soft); }
+.dash-bar { display: flex; height: 10px; overflow: hidden; border-radius: 999px; background: var(--d-hair); }
+.dash-chip {
+    display: inline-flex; align-items: center; padding: 0.1rem 0.6rem; border-radius: 999px;
+    font-family: var(--font-mono); font-size: 0.6875rem; letter-spacing: 0.04em; text-transform: uppercase;
+}
+.dash summary { list-style: none; }
+.dash summary::-webkit-details-marker { display: none; }
+.dash summary::before { content: "+"; display: inline-block; width: 1.1rem; }
+.dash details[open] > summary::before { content: "\2212"; }
+.dash .rule-row { border-top-color: var(--d-hair); }
+.insight-word {
+    display: inline-block;
+    opacity: 0;
+    animation: insight-word-in 0.55s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+.dash-insight { font-size: 1.05rem; line-height: 1.6; }
+@keyframes insight-word-in {
+    from { opacity: 0; filter: blur(12px); transform: translateY(14px); }
+    to { opacity: 1; filter: blur(0); transform: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .insight-word { animation: none; opacity: 1; }
+}
+
 @keyframes drift-a { to { transform: translate3d(7rem, 5rem, 0) scale(1.08); } }
 @keyframes drift-b { to { transform: translate3d(-6rem, 7rem, 0) scale(0.94); } }
 @keyframes drift-c { to { transform: translate3d(5rem, -6rem, 0) scale(1.1); } }

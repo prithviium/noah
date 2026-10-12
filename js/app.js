@@ -631,6 +631,41 @@ class AppController {
         if (open) this.revealIn(panel);
     }
 
+    // Accuracy -> red / amber / green, interpolated between the dashboard tokens.
+    scoreColor(pct) {
+        const BAD = [209, 36, 47], MID = [154, 103, 0], GOOD = [26, 127, 55];
+        const p = Math.min(100, Math.max(0, pct));
+        const [from, to, t] = p <= 50 ? [BAD, MID, p / 50] : [MID, GOOD, (p - 50) / 50];
+        return `rgb(${from.map((c, k) => Math.round(c + (to[k] - c) * t)).join(',')})`;
+    }
+
+    studentInsight(results, avg, topics) {
+        const chrono = [...results].reverse().map(r => Number(r.score) || 0);
+        const parts = [`You are averaging ${avg}% across ${results.length} ${results.length === 1 ? 'exam' : 'exams'}.`];
+        if (chrono.length >= 2) {
+            const delta = chrono[chrono.length - 1] - chrono[0];
+            parts.push(delta === 0 ? 'Your latest score matches your first.'
+                : `Your latest score is ${Math.abs(delta)} points ${delta > 0 ? 'above' : 'below'} your first.`);
+        }
+        if (topics.length) parts.push(`Spend your next practice on ${topics[0][0]}.`);
+        return parts.join(' ');
+    }
+
+    trendChartSvg(results) {
+        const pts = [...results].reverse().slice(-10);
+        const W = 480, H = 170, L = 34, R = 14, T = 14, B = 28;
+        const x = i => pts.length === 1 ? (L + W - R) / 2 : L + (i * (W - L - R)) / (pts.length - 1);
+        const y = s => T + (1 - s / 100) * (H - T - B);
+        const grid = [0, 25, 50, 75, 100].map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#D0D7DE" stroke-width="${v === 0 ? 1.2 : 0.6}"/><text x="${L - 6}" y="${y(v) + 3}" text-anchor="end" class="dash-axis">${v}</text>`).join('');
+        const pass = `<line x1="${L}" x2="${W - R}" y1="${y(60)}" y2="${y(60)}" stroke="#1A7F37" stroke-width="1" stroke-dasharray="4 4"/><text x="${W - R}" y="${y(60) - 4}" text-anchor="end" class="dash-axis" fill="#1A7F37">pass 60</text>`;
+        const line = pts.map((r, i) => `${i ? 'L' : 'M'}${x(i)},${y(Number(r.score) || 0)}`).join(' ');
+        const dots = pts.map((r, i) => {
+            const s = Number(r.score) || 0;
+            return `<circle cx="${x(i)}" cy="${y(s)}" r="4.5" fill="#fff" stroke="${this.scoreColor(s)}" stroke-width="2.5"><title>${this.esc(r.testTitle)}: ${s}%</title></circle><text x="${x(i)}" y="${H - 8}" text-anchor="middle" class="dash-axis">${i + 1}</text>`;
+        }).join('');
+        return `<svg viewBox="0 0 ${W} ${H}" class="w-full" role="img" aria-label="Score trend across your last ${pts.length} exams">${grid}${pass}${pts.length > 1 ? `<path d="${line}" fill="none" stroke="#1F2328" stroke-width="1.8" stroke-linejoin="round" class="dash-line"/>` : ''}${dots}</svg>`;
+    }
+
     renderStudentDashboard(results) {
         const body = document.getElementById('studentDashboardBody');
         if (!body) return;
@@ -639,51 +674,71 @@ class AppController {
             return;
         }
         const scores = results.map(r => Number(r.score) || 0);
-        const avg = Math.round(scores.reduce((a, b) => a + b, 0) / scores.length);
+        const avg = Math.round(scores.reduce((t, s) => t + s, 0) / scores.length);
         const best = Math.max(...scores);
         const passed = scores.filter(s => s >= 60).length;
         const sum = key => results.reduce((t, r) => t + (Number(r[key]) || 0), 0);
         const correct = sum('correctCount'), partial = sum('partialCount'), wrong = sum('wrongCount');
         const answered = Math.max(correct + partial + wrong, 1);
-        const pct = n => Math.round((n / answered) * 100);
+        const pct = n => (n / answered) * 100;
 
         const topicCounts = {};
         results.forEach(r => (r.strugglingTopics || []).forEach(t => { topicCounts[t] = (topicCounts[t] || 0) + 1; }));
-        const topics = Object.entries(topicCounts).sort((a, b) => b[1] - a[1]).slice(0, 4);
+        const topics = Object.entries(topicCounts).sort((a, b) => b[1] - a[1]);
 
-        const recent = results.slice(0, 8).reverse();
-        const stat = (label, value) => `<div><dt class="eyebrow mb-1">${label}</dt><dd class="num text-3xl">${value}</dd></div>`;
+        const words = this.studentInsight(results, avg, topics).split(' ');
+        const step = Math.min(0.14, 1.4 / words.length);
+        const insight = words.map((w, i) => `<span class="insight-word" style="animation-delay:${(i * step).toFixed(2)}s">${this.esc(w)}</span>`).join(' ');
+
+        const stat = (label, value, color) => `<div class="dash-card"><p class="eyebrow mb-2">${label}</p><p class="dash-stat" ${color ? `style="color:${color}"` : ''}>${value}</p></div>`;
+        const chip = s => `<span class="dash-chip" style="background:color-mix(in srgb, ${this.scoreColor(s)} 14%, #fff);color:${this.scoreColor(s)}">${this.esc(s)}%</span>`;
 
         body.innerHTML = `
-            <dl class="grid grid-cols-2 gap-6 sm:grid-cols-4">
+            <div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
                 ${stat('Exams taken', results.length)}
-                ${stat('Average', this.esc(avg) + '%')}
-                ${stat('Best score', this.esc(best) + '%')}
+                ${stat('Average', this.esc(avg) + '%', this.scoreColor(avg))}
+                ${stat('Best score', this.esc(best) + '%', this.scoreColor(best))}
                 ${stat('Passed', `${passed}/${results.length}`)}
-            </dl>
-            <div class="mt-8 grid gap-x-12 gap-y-8 md:grid-cols-2">
-                <div>
-                    <p class="eyebrow mb-3">Answers overall</p>
-                    <div class="flex h-2 w-full overflow-hidden rounded-full bg-sunken" role="img" aria-label="${correct} correct, ${partial} partial, ${wrong} wrong">
-                        <span class="bg-ok" style="width:${pct(correct)}%"></span>
-                        <span class="bg-accent opacity-50" style="width:${pct(partial)}%"></span>
-                        <span class="bg-bad" style="width:${pct(wrong)}%"></span>
-                    </div>
-                    <p class="num mt-2 text-xs text-muted">${correct} correct, ${partial} partial, ${wrong} wrong</p>
+            </div>
+
+            <div class="dash-card mt-4">
+                <h4 class="eyebrow mb-3">Prognosis</h4>
+                <p class="dash-insight">${insight}</p>
+            </div>
+
+            <div class="mt-4 grid gap-4 md:grid-cols-2">
+                <div class="dash-card">
+                    <h4 class="eyebrow mb-3">Score trend</h4>
+                    ${this.trendChartSvg(results)}
                 </div>
-                <div>
-                    <p class="eyebrow mb-3">Recent scores</p>
-                    <div class="flex h-16 items-end gap-2">
-                        ${recent.map(r => `<span class="w-full rounded-sm bg-ink-soft/80" style="height:${Math.max(Number(r.score) || 0, 4)}%" title="${this.esc(r.testTitle)}: ${this.esc(r.score)}%"></span>`).join('')}
+                <div class="dash-card">
+                    <h4 class="eyebrow mb-3">Answers overall</h4>
+                    <div class="dash-bar" role="img" aria-label="${correct} correct, ${partial} partial, ${wrong} wrong">
+                        <span style="width:${pct(correct)}%;background:#1A7F37"></span>
+                        <span style="width:${pct(partial)}%;background:#9A6700"></span>
+                        <span style="width:${pct(wrong)}%;background:#D1242F"></span>
                     </div>
+                    <dl class="mt-4 grid grid-cols-3 gap-3 text-sm">
+                        <div><dt class="eyebrow">Correct</dt><dd class="dash-stat-sm" style="color:#1A7F37">${correct}</dd></div>
+                        <div><dt class="eyebrow">Partial</dt><dd class="dash-stat-sm" style="color:#9A6700">${partial}</dd></div>
+                        <div><dt class="eyebrow">Wrong</dt><dd class="dash-stat-sm" style="color:#D1242F">${wrong}</dd></div>
+                    </dl>
+                    <h4 class="eyebrow mb-3 mt-6">Fix these first</h4>
+                    ${topics.length
+                        ? `<div class="flex flex-wrap gap-2">${topics.slice(0, 5).map(([t, n]) => `<span class="dash-chip" style="background:#FFEBE9;color:#D1242F">${this.esc(t)} · ${n}</span>`).join('')}</div>`
+                        : `<p class="text-sm text-muted">No weak topics flagged so far.</p>`}
                 </div>
             </div>
-            <div class="mt-8">
-                <p class="eyebrow mb-3">Topics to revisit</p>
-                ${topics.length
-                    ? `<div class="flex flex-wrap gap-2">${topics.map(([t, n]) => `<span class="pill">${this.esc(t)} · ${n}</span>`).join('')}</div>`
-                    : `<p class="text-sm text-muted">No weak topics flagged so far.</p>`}
-            </div>`;
+
+            <details class="dash-card mt-4">
+                <summary class="eyebrow cursor-pointer">Exam breakdown</summary>
+                <div class="mt-3 overflow-x-auto">
+                    <table class="w-full text-sm">
+                        <thead><tr class="eyebrow text-left"><th class="py-2 pr-4">Paper</th><th class="py-2 pr-4">Date</th><th class="py-2 pr-4">Right / Part / Wrong</th><th class="py-2 text-right">Score</th></tr></thead>
+                        <tbody>${results.map(r => `<tr class="rule-row"><td class="py-2 pr-4">${this.esc(r.testTitle)}</td><td class="num py-2 pr-4 text-muted">${this.esc(r.date)}</td><td class="num py-2 pr-4 text-muted">${this.esc(r.correctCount)} / ${this.esc(r.partialCount)} / ${this.esc(r.wrongCount)}</td><td class="py-2 text-right">${chip(Number(r.score) || 0)}</td></tr>`).join('')}</tbody>
+                    </table>
+                </div>
+            </details>`;
     }
 
     async renderStudentHistory() {
