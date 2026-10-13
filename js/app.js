@@ -1393,6 +1393,8 @@ class AppController {
 
     renderAdminClasses() {
         const tabs = document.getElementById('adminClassTabs');
+        const classTrigger = document.getElementById('adminClassTrigger');
+        const classLabel = document.getElementById('adminClassLabel');
         const trigger = document.getElementById('adminStudentTrigger');
         const label = document.getElementById('adminStudentLabel');
         const list = document.getElementById('adminStudentList');
@@ -1417,6 +1419,14 @@ class AppController {
             hint.textContent = message;
             hint.classList.remove('hidden');
         };
+        const renderClassOptions = (current) => {
+            tabs.innerHTML = names.map(n => `<button type="button" role="option" data-class="${this.esc(n)}" aria-selected="${n === current}" class="btn btn-sm w-full ${n === current ? 'btn-primary' : 'btn-outline'}">${this.esc(n)}</button>`).join('');
+        };
+        const setClassMenu = (open) => {
+            tabs.classList.toggle('hidden', !open);
+            tabs.classList.toggle('flex', open);
+            classTrigger.setAttribute('aria-expanded', String(open));
+        };
         const setMenu = (open) => {
             list.classList.toggle('hidden', !open);
             list.classList.toggle('flex', open);
@@ -1437,7 +1447,9 @@ class AppController {
         };
         const pickClass = (name) => {
             this.adminClass = name;
-            tabs.innerHTML = names.map(n => `<button type="button" data-class="${this.esc(n)}" aria-pressed="${n === name}" class="btn btn-sm ${n === name ? 'btn-primary' : 'btn-outline'}">${this.esc(n)}</button>`).join('');
+            classLabel.textContent = name;
+            setClassMenu(false);
+            renderClassOptions(name);
             const students = Object.values(classes[name]).sort((x, y) => x.name.localeCompare(y.name));
             trigger.disabled = false;
             list.innerHTML = students.map(s => {
@@ -1450,6 +1462,8 @@ class AppController {
 
         if (names.length === 0) {
             tabs.innerHTML = '';
+            classTrigger.disabled = true;
+            classLabel.textContent = 'No classes';
             trigger.disabled = true;
             list.innerHTML = '';
             resetStudent('No students yet');
@@ -1457,7 +1471,9 @@ class AppController {
             return;
         }
 
-        tabs.innerHTML = names.map(n => `<button type="button" data-class="${this.esc(n)}" aria-pressed="false" class="btn btn-sm btn-outline">${this.esc(n)}</button>`).join('');
+        classTrigger.disabled = false;
+        classLabel.textContent = 'Select class';
+        renderClassOptions(null);
         trigger.disabled = true;
         list.innerHTML = '';
         resetStudent('Select a class first');
@@ -1468,7 +1484,8 @@ class AppController {
             const b = e.target.closest('[data-class]');
             if (b) pickClass(b.dataset.class);
         };
-        trigger.onclick = () => setMenu(list.classList.contains('hidden'));
+        classTrigger.onclick = () => { setMenu(false); setClassMenu(tabs.classList.contains('hidden')); };
+        trigger.onclick = () => { setClassMenu(false); setMenu(list.classList.contains('hidden')); };
         list.onclick = (e) => {
             const b = e.target.closest('[data-student]');
             const st = b && classes[this.adminClass]?.[b.dataset.student];
@@ -1476,17 +1493,20 @@ class AppController {
         };
         if (!this.adminMenuBound) {
             this.adminMenuBound = true;
+            const closeMenu = (menuId, listId, triggerId) => {
+                document.getElementById(listId)?.classList.add('hidden'); document.getElementById(listId)?.classList.remove('flex');
+                document.getElementById(triggerId)?.setAttribute('aria-expanded', 'false');
+            };
             document.addEventListener('click', (e) => {
-                const menu = document.getElementById('adminStudentMenu');
-                if (menu && !menu.contains(e.target)) {
-                    document.getElementById('adminStudentList')?.classList.add('hidden');
-                    document.getElementById('adminStudentTrigger')?.setAttribute('aria-expanded', 'false');
-                }
+                [['adminStudentMenu', 'adminStudentList', 'adminStudentTrigger'], ['adminClassMenu', 'adminClassTabs', 'adminClassTrigger']].forEach(([m, l, t]) => {
+                    const menu = document.getElementById(m);
+                    if (menu && !menu.contains(e.target)) closeMenu(m, l, t);
+                });
             });
             document.addEventListener('keydown', (e) => {
                 if (e.key === 'Escape') {
-                    document.getElementById('adminStudentList')?.classList.add('hidden');
-                    document.getElementById('adminStudentTrigger')?.setAttribute('aria-expanded', 'false');
+                    closeMenu('', 'adminStudentList', 'adminStudentTrigger');
+                    closeMenu('', 'adminClassTabs', 'adminClassTrigger');
                 }
             });
         }

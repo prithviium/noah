@@ -310,7 +310,13 @@
             <div id="adminStudentPage" class="hidden">
                 <div class="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-6">
                     <h3 class="text-2xl">Student dashboard</h3>
-                    <div id="adminClassTabs" class="flex flex-wrap justify-end gap-2" role="group" aria-label="Class"></div>
+                    <div class="relative" id="adminClassMenu">
+                        <button type="button" id="adminClassTrigger" aria-haspopup="listbox" aria-expanded="false" class="btn btn-outline btn-sm">
+                            <span id="adminClassLabel">Select class</span>
+                            <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>
+                        </button>
+                        <div id="adminClassTabs" role="listbox" aria-label="Classes" class="glass !bg-white/90 absolute right-0 top-full z-20 mt-2 hidden max-h-72 min-w-[12rem] flex-col gap-2 overflow-y-auto p-3"></div>
+                    </div>
                 </div>
                 <div class="relative mt-6 inline-block" id="adminStudentMenu">
                     <p class="eyebrow mb-2">Student</p>
