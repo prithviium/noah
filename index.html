@@ -173,11 +173,13 @@
                     <h2 class="text-[clamp(1.75rem,4vw,2.5rem)] leading-tight">Management &amp; analytics</h2>
                 </div>
                 <div class="flex items-center gap-2">
+                    <button type="button" id="adminDashboardToggle" aria-pressed="false" class="btn btn-outline btn-sm">Student dashboard</button>
                     <button type="button" id="exportCsvBtn" class="btn btn-outline btn-sm">Export results (CSV)</button>
                     <button type="button" onclick="app.handleLogout()" class="btn btn-outline btn-sm">Log out</button>
                 </div>
             </header>
 
+            <div id="adminMain">
             <!-- KPI strip: hairlines between cells come from the 1px grid gap over a line-colored ground. -->
             <dl data-reveal class="grid grid-cols-2 gap-px overflow-hidden rounded-panel border border-white/70 bg-line lg:grid-cols-4">
                 <div class="min-w-0 bg-surface px-6 py-6">
@@ -262,19 +264,6 @@
                 </div>
             </div>
 
-            <!-- Students by class: pick a class, then a student, to see their dashboard -->
-            <section class="panel mt-16 p-6 sm:p-8">
-                <h3 class="mb-4 text-lg">Students by class</h3>
-                <div id="adminClassTabs" class="flex flex-wrap gap-2"></div>
-                <div id="adminStudentList" class="mt-5 flex flex-wrap gap-2"></div>
-                <div id="adminStudentDashboard" class="dash mt-6 hidden p-5 sm:p-7">
-                    <div class="mb-6 flex flex-wrap items-baseline justify-between gap-2">
-                        <h3 id="adminStudentHeading" class="eyebrow">Student</h3>
-                    </div>
-                    <div id="adminStudentDashboardBody"></div>
-                </div>
-            </section>
-
             <!-- Papers table -->
             <section class="panel mt-16 p-6 sm:p-8">
                 <h3 class="mb-4 text-lg">Test papers</h3>
@@ -315,6 +304,29 @@
                     </table>
                 </div>
             </section>
+            </div>
+
+            <!-- Student dashboard page: replaces the management view in place -->
+            <div id="adminStudentPage" class="hidden">
+                <div class="flex flex-wrap items-center justify-between gap-4 border-b border-line pb-6">
+                    <h3 class="text-2xl">Student dashboard</h3>
+                    <div id="adminClassTabs" class="flex flex-wrap justify-end gap-2" role="group" aria-label="Class"></div>
+                </div>
+                <div class="mt-6 max-w-sm">
+                    <label for="adminStudentSelect" class="eyebrow mb-2 block">Student</label>
+                    <select id="adminStudentSelect" class="field" disabled>
+                        <option value="">Select a class first</option>
+                    </select>
+                </div>
+                <div id="adminStudentDashboard" class="mt-8">
+                    <p id="adminDashboardHint" class="text-muted">Choose a class at the top right, then pick a student from the list to see their performance.</p>
+                    <div id="adminStudentPanel" class="dash hidden p-5 sm:p-7">
+                        <h3 id="adminStudentHeading" class="eyebrow mb-6">Student</h3>
+                        <div id="adminStudentDashboardBody"></div>
+                    </div>
+                </div>
+            </div>
+
         </section>
 
     </main>

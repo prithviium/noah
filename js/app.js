@@ -183,6 +183,7 @@ class AppController {
     }
 
     bindNavigationEvents() {
+        document.getElementById('adminDashboardToggle')?.addEventListener('click', () => this.toggleAdminStudentPage());
         document.getElementById('studentDashboardToggle')?.addEventListener('click', () => this.toggleStudentDashboard());
         document.querySelectorAll('[data-view-target]').forEach(btn => {
             btn.addEventListener('click', (e) => {
@@ -1321,6 +1322,7 @@ class AppController {
         document.getElementById('kpiFlaggedStudents').innerText = flaggedCount;
         document.getElementById('kpiActivePapers').innerText = papers.filter(p => p.active).length;
 
+        this.toggleAdminStudentPage(false);
         this.adminResults = results;
         this.adminStudents = students;
         this.renderAdminClasses();
@@ -1374,16 +1376,29 @@ class AppController {
         }
     }
 
-    // Students are grouped by class (gradeLevel), then by student ID.
-    // Only students who have taken an exam have results to show.
+    // Students are grouped by class (gradeLevel). Every registered student is
+    // listed; those with no exams get an empty-state dashboard.
+    toggleAdminStudentPage(force) {
+        const page = document.getElementById('adminStudentPage');
+        const main = document.getElementById('adminMain');
+        const btn = document.getElementById('adminDashboardToggle');
+        if (!page || !main || !btn) return;
+        const open = typeof force === 'boolean' ? force : page.classList.contains('hidden');
+        page.classList.toggle('hidden', !open);
+        main.classList.toggle('hidden', open);
+        btn.setAttribute('aria-pressed', String(open));
+        btn.textContent = open ? 'Back to management' : 'Student dashboard';
+        if (open) this.revealIn(page);
+    }
+
     renderAdminClasses() {
         const tabs = document.getElementById('adminClassTabs');
-        const list = document.getElementById('adminStudentList');
-        const panel = document.getElementById('adminStudentDashboard');
-        if (!tabs || !list) return;
+        const select = document.getElementById('adminStudentSelect');
+        const panel = document.getElementById('adminStudentPanel');
+        const hint = document.getElementById('adminDashboardHint');
+        if (!tabs || !select) return;
 
         const classes = {};
-        // Every registered student appears, with or without exams.
         (this.adminStudents || []).forEach(s => {
             const cls = classes[s.gradeLevel] ||= {};
             cls[s.studentId] ||= { id: s.studentId, name: s.studentName, results: [] };
@@ -1393,36 +1408,47 @@ class AppController {
             (cls[r.studentId] ||= { id: r.studentId, name: r.studentName, results: [] }).results.push(r);
         });
         const names = Object.keys(classes).sort((x, y) => x.localeCompare(y, undefined, { numeric: true }));
-        panel.classList.add('hidden');
+
+        const blank = (message) => {
+            panel.classList.add('hidden');
+            hint.textContent = message;
+            hint.classList.remove('hidden');
+        };
+        const pickClass = (name) => {
+            this.adminClass = name;
+            tabs.innerHTML = names.map(n => `<button type="button" data-class="${this.esc(n)}" aria-pressed="${n === name}" class="btn btn-sm ${n === name ? 'btn-primary' : 'btn-outline'}">${this.esc(n)} <span class="num opacity-70">${Object.keys(classes[n]).length}</span></button>`).join('');
+            const students = Object.values(classes[name]).sort((x, y) => x.name.localeCompare(y.name));
+            select.disabled = false;
+            select.innerHTML = `<option value="">Select a student (${students.length})</option>` + students.map(s => {
+                const avg = s.results.length ? Math.round(s.results.reduce((t, r) => t + (Number(r.score) || 0), 0) / s.results.length) + '%' : 'no exams';
+                return `<option value="${this.esc(s.id)}">${this.esc(s.name)} · ${this.esc(s.id)} · ${avg}</option>`;
+            }).join('');
+            blank('Now pick a student from the list to see their performance.');
+        };
 
         if (names.length === 0) {
             tabs.innerHTML = '';
-            list.innerHTML = `<p class="text-sm text-muted">No students have registered yet.</p>`;
+            select.disabled = true;
+            select.innerHTML = '<option value="">No students yet</option>';
+            blank('No students have registered yet.');
             return;
         }
-        if (!names.includes(this.adminClass)) this.adminClass = names[0];
 
-        const showClass = (name) => {
-            this.adminClass = name;
-            tabs.innerHTML = names.map(n => `<button type="button" data-class="${this.esc(n)}" class="btn btn-sm ${n === name ? 'btn-primary' : 'btn-outline'}">${this.esc(n)} <span class="num opacity-70">${Object.keys(classes[n]).length}</span></button>`).join('');
-            const students = Object.values(classes[name]).sort((x, y) => x.name.localeCompare(y.name));
-            list.innerHTML = students.map(s => {
-                const avg = s.results.length ? Math.round(s.results.reduce((t, r) => t + (Number(r.score) || 0), 0) / s.results.length) + '%' : 'no exams';
-                return `<button type="button" data-student="${this.esc(s.id)}" class="btn btn-outline btn-sm">${this.esc(s.name)} <span class="num text-muted">${this.esc(s.id)} · ${avg}</span></button>`;
-            }).join('');
-            panel.classList.add('hidden');
-        };
-        showClass(this.adminClass);
+        tabs.innerHTML = names.map(n => `<button type="button" data-class="${this.esc(n)}" aria-pressed="false" class="btn btn-sm btn-outline">${this.esc(n)} <span class="num opacity-70">${Object.keys(classes[n]).length}</span></button>`).join('');
+        select.disabled = true;
+        select.innerHTML = '<option value="">Select a class first</option>';
+        blank('Choose a class at the top right, then pick a student from the list to see their performance.');
+        if (names.includes(this.adminClass)) pickClass(this.adminClass);
 
         tabs.onclick = (e) => {
             const b = e.target.closest('[data-class]');
-            if (b) showClass(b.dataset.class);
+            if (b) pickClass(b.dataset.class);
         };
-        list.onclick = (e) => {
-            const b = e.target.closest('[data-student]');
-            if (!b) return;
-            const s = classes[this.adminClass][b.dataset.student];
+        select.onchange = () => {
+            const s = classes[this.adminClass]?.[select.value];
+            if (!s) { blank('Now pick a student from the list to see their performance.'); return; }
             document.getElementById('adminStudentHeading').textContent = `${s.name} · ${s.id} · ${this.adminClass}`;
+            hint.classList.add('hidden');
             panel.classList.remove('hidden');
             this.renderStudentDashboard(s.results, 'adminStudentDashboardBody');
             this.revealIn(panel);
