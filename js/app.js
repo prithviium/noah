@@ -1393,18 +1393,21 @@ class AppController {
 
     renderAdminClasses() {
         const tabs = document.getElementById('adminClassTabs');
-        const select = document.getElementById('adminStudentSelect');
+        const trigger = document.getElementById('adminStudentTrigger');
+        const label = document.getElementById('adminStudentLabel');
+        const list = document.getElementById('adminStudentList');
         const panel = document.getElementById('adminStudentPanel');
         const hint = document.getElementById('adminDashboardHint');
-        if (!tabs || !select) return;
+        if (!tabs || !trigger) return;
 
         const classes = {};
+        const classOf = (g) => /^\d+$/.test(String(g).trim()) ? `Class ${String(g).trim()}` : g;
         (this.adminStudents || []).forEach(s => {
-            const cls = classes[s.gradeLevel] ||= {};
+            const cls = classes[classOf(s.gradeLevel)] ||= {};
             cls[s.studentId] ||= { id: s.studentId, name: s.studentName, results: [] };
         });
         (this.adminResults || []).forEach(r => {
-            const cls = classes[r.gradeLevel] ||= {};
+            const cls = classes[classOf(r.gradeLevel)] ||= {};
             (cls[r.studentId] ||= { id: r.studentId, name: r.studentName, results: [] }).results.push(r);
         });
         const names = Object.keys(classes).sort((x, y) => x.localeCompare(y, undefined, { numeric: true }));
@@ -1414,29 +1417,50 @@ class AppController {
             hint.textContent = message;
             hint.classList.remove('hidden');
         };
+        const setMenu = (open) => {
+            list.classList.toggle('hidden', !open);
+            list.classList.toggle('flex', open);
+            trigger.setAttribute('aria-expanded', String(open));
+        };
+        const resetStudent = (text) => {
+            label.textContent = text;
+            setMenu(false);
+        };
+        const showStudent = (s) => {
+            label.textContent = `${s.name} · ${s.id}`;
+            setMenu(false);
+            document.getElementById('adminStudentHeading').textContent = `${s.name} · ${s.id} · ${this.adminClass}`;
+            hint.classList.add('hidden');
+            panel.classList.remove('hidden');
+            this.renderStudentDashboard(s.results, 'adminStudentDashboardBody');
+            this.revealIn(panel);
+        };
         const pickClass = (name) => {
             this.adminClass = name;
             tabs.innerHTML = names.map(n => `<button type="button" data-class="${this.esc(n)}" aria-pressed="${n === name}" class="btn btn-sm ${n === name ? 'btn-primary' : 'btn-outline'}">${this.esc(n)} <span class="num opacity-70">${Object.keys(classes[n]).length}</span></button>`).join('');
             const students = Object.values(classes[name]).sort((x, y) => x.name.localeCompare(y.name));
-            select.disabled = false;
-            select.innerHTML = `<option value="">Select a student (${students.length})</option>` + students.map(s => {
+            trigger.disabled = false;
+            list.innerHTML = students.map(s => {
                 const avg = s.results.length ? Math.round(s.results.reduce((t, r) => t + (Number(r.score) || 0), 0) / s.results.length) + '%' : 'no exams';
-                return `<option value="${this.esc(s.id)}">${this.esc(s.name)} · ${this.esc(s.id)} · ${avg}</option>`;
+                return `<button type="button" role="option" data-student="${this.esc(s.id)}" class="btn btn-outline btn-sm w-full justify-between">${this.esc(s.name)} <span class="num text-muted">${this.esc(s.id)} · ${avg}</span></button>`;
             }).join('');
+            resetStudent(`Select a student (${students.length})`);
             blank('Now pick a student from the list to see their performance.');
         };
 
         if (names.length === 0) {
             tabs.innerHTML = '';
-            select.disabled = true;
-            select.innerHTML = '<option value="">No students yet</option>';
+            trigger.disabled = true;
+            list.innerHTML = '';
+            resetStudent('No students yet');
             blank('No students have registered yet.');
             return;
         }
 
         tabs.innerHTML = names.map(n => `<button type="button" data-class="${this.esc(n)}" aria-pressed="false" class="btn btn-sm btn-outline">${this.esc(n)} <span class="num opacity-70">${Object.keys(classes[n]).length}</span></button>`).join('');
-        select.disabled = true;
-        select.innerHTML = '<option value="">Select a class first</option>';
+        trigger.disabled = true;
+        list.innerHTML = '';
+        resetStudent('Select a class first');
         blank('Choose a class at the top right, then pick a student from the list to see their performance.');
         if (names.includes(this.adminClass)) pickClass(this.adminClass);
 
@@ -1444,15 +1468,28 @@ class AppController {
             const b = e.target.closest('[data-class]');
             if (b) pickClass(b.dataset.class);
         };
-        select.onchange = () => {
-            const s = classes[this.adminClass]?.[select.value];
-            if (!s) { blank('Now pick a student from the list to see their performance.'); return; }
-            document.getElementById('adminStudentHeading').textContent = `${s.name} · ${s.id} · ${this.adminClass}`;
-            hint.classList.add('hidden');
-            panel.classList.remove('hidden');
-            this.renderStudentDashboard(s.results, 'adminStudentDashboardBody');
-            this.revealIn(panel);
+        trigger.onclick = () => setMenu(list.classList.contains('hidden'));
+        list.onclick = (e) => {
+            const b = e.target.closest('[data-student]');
+            const st = b && classes[this.adminClass]?.[b.dataset.student];
+            if (st) showStudent(st);
         };
+        if (!this.adminMenuBound) {
+            this.adminMenuBound = true;
+            document.addEventListener('click', (e) => {
+                const menu = document.getElementById('adminStudentMenu');
+                if (menu && !menu.contains(e.target)) {
+                    document.getElementById('adminStudentList')?.classList.add('hidden');
+                    document.getElementById('adminStudentTrigger')?.setAttribute('aria-expanded', 'false');
+                }
+            });
+            document.addEventListener('keydown', (e) => {
+                if (e.key === 'Escape') {
+                    document.getElementById('adminStudentList')?.classList.add('hidden');
+                    document.getElementById('adminStudentTrigger')?.setAttribute('aria-expanded', 'false');
+                }
+            });
+        }
     }
 
     bindAdminEvents() {
