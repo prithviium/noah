@@ -262,6 +262,19 @@
                 </div>
             </div>
 
+            <!-- Students by class: pick a class, then a student, to see their dashboard -->
+            <section class="panel mt-16 p-6 sm:p-8">
+                <h3 class="mb-4 text-lg">Students by class</h3>
+                <div id="adminClassTabs" class="flex flex-wrap gap-2"></div>
+                <div id="adminStudentList" class="mt-5 flex flex-wrap gap-2"></div>
+                <div id="adminStudentDashboard" class="dash mt-6 hidden p-5 sm:p-7">
+                    <div class="mb-6 flex flex-wrap items-baseline justify-between gap-2">
+                        <h3 id="adminStudentHeading" class="eyebrow">Student</h3>
+                    </div>
+                    <div id="adminStudentDashboardBody"></div>
+                </div>
+            </section>
+
             <!-- Papers table -->
             <section class="panel mt-16 p-6 sm:p-8">
                 <h3 class="mb-4 text-lg">Test papers</h3>

@@ -666,8 +666,8 @@ class AppController {
         return `<svg viewBox="0 0 ${W} ${H}" class="w-full" role="img" aria-label="Score trend across your last ${pts.length} exams">${grid}${pass}${pts.length > 1 ? `<path d="${line}" fill="none" stroke="#1F2328" stroke-width="1.8" stroke-linejoin="round" class="dash-line"/>` : ''}${dots}</svg>`;
     }
 
-    renderStudentDashboard(results) {
-        const body = document.getElementById('studentDashboardBody');
+    renderStudentDashboard(results, bodyId = 'studentDashboardBody') {
+        const body = document.getElementById(bodyId);
         if (!body) return;
         if (results.length === 0) {
             body.innerHTML = `<p class="text-sm text-muted">Take your first oral exam and your performance will appear here.</p>`;
@@ -1320,6 +1320,9 @@ class AppController {
         document.getElementById('kpiFlaggedStudents').innerText = flaggedCount;
         document.getElementById('kpiActivePapers').innerText = papers.filter(p => p.active).length;
 
+        this.adminResults = results;
+        this.renderAdminClasses();
+
         const subjectsById = Object.fromEntries(window.dataStore.getSubjects().map(s => [s.id, s.name]));
         const papersTbody = document.getElementById('staffPapersTbody');
         if (papersTbody) {
@@ -1367,6 +1370,56 @@ class AppController {
                 }).join('');
             }
         }
+    }
+
+    // Students are grouped by class (gradeLevel), then by student ID.
+    // Only students who have taken an exam have results to show.
+    renderAdminClasses() {
+        const tabs = document.getElementById('adminClassTabs');
+        const list = document.getElementById('adminStudentList');
+        const panel = document.getElementById('adminStudentDashboard');
+        if (!tabs || !list) return;
+
+        const classes = {};
+        (this.adminResults || []).forEach(r => {
+            const cls = classes[r.gradeLevel] ||= {};
+            (cls[r.studentId] ||= { id: r.studentId, name: r.studentName, results: [] }).results.push(r);
+        });
+        const names = Object.keys(classes).sort((x, y) => x.localeCompare(y, undefined, { numeric: true }));
+        panel.classList.add('hidden');
+
+        if (names.length === 0) {
+            tabs.innerHTML = '';
+            list.innerHTML = `<p class="text-sm text-muted">No students have taken an exam yet.</p>`;
+            return;
+        }
+        if (!names.includes(this.adminClass)) this.adminClass = names[0];
+
+        const showClass = (name) => {
+            this.adminClass = name;
+            tabs.innerHTML = names.map(n => `<button type="button" data-class="${this.esc(n)}" class="btn btn-sm ${n === name ? 'btn-primary' : 'btn-outline'}">${this.esc(n)} <span class="num opacity-70">${Object.keys(classes[n]).length}</span></button>`).join('');
+            const students = Object.values(classes[name]).sort((x, y) => x.name.localeCompare(y.name));
+            list.innerHTML = students.map(s => {
+                const avg = Math.round(s.results.reduce((t, r) => t + (Number(r.score) || 0), 0) / s.results.length);
+                return `<button type="button" data-student="${this.esc(s.id)}" class="btn btn-outline btn-sm">${this.esc(s.name)} <span class="num text-muted">${this.esc(s.id)} · ${avg}%</span></button>`;
+            }).join('');
+            panel.classList.add('hidden');
+        };
+        showClass(this.adminClass);
+
+        tabs.onclick = (e) => {
+            const b = e.target.closest('[data-class]');
+            if (b) showClass(b.dataset.class);
+        };
+        list.onclick = (e) => {
+            const b = e.target.closest('[data-student]');
+            if (!b) return;
+            const s = classes[this.adminClass][b.dataset.student];
+            document.getElementById('adminStudentHeading').textContent = `${s.name} · ${s.id} · ${this.adminClass}`;
+            panel.classList.remove('hidden');
+            this.renderStudentDashboard(s.results, 'adminStudentDashboardBody');
+            this.revealIn(panel);
+        };
     }
 
     bindAdminEvents() {
