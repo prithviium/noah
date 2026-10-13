@@ -1437,7 +1437,7 @@ class AppController {
         };
         const pickClass = (name) => {
             this.adminClass = name;
-            tabs.innerHTML = names.map(n => `<button type="button" data-class="${this.esc(n)}" aria-pressed="${n === name}" class="btn btn-sm ${n === name ? 'btn-primary' : 'btn-outline'}">${this.esc(n)} <span class="num opacity-70">${Object.keys(classes[n]).length}</span></button>`).join('');
+            tabs.innerHTML = names.map(n => `<button type="button" data-class="${this.esc(n)}" aria-pressed="${n === name}" class="btn btn-sm ${n === name ? 'btn-primary' : 'btn-outline'}">${this.esc(n)}</button>`).join('');
             const students = Object.values(classes[name]).sort((x, y) => x.name.localeCompare(y.name));
             trigger.disabled = false;
             list.innerHTML = students.map(s => {
@@ -1457,7 +1457,7 @@ class AppController {
             return;
         }
 
-        tabs.innerHTML = names.map(n => `<button type="button" data-class="${this.esc(n)}" aria-pressed="false" class="btn btn-sm btn-outline">${this.esc(n)} <span class="num opacity-70">${Object.keys(classes[n]).length}</span></button>`).join('');
+        tabs.innerHTML = names.map(n => `<button type="button" data-class="${this.esc(n)}" aria-pressed="false" class="btn btn-sm btn-outline">${this.esc(n)}</button>`).join('');
         trigger.disabled = true;
         list.innerHTML = '';
         resetStudent('Select a class first');
