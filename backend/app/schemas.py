@@ -80,6 +80,12 @@ class PaperOut(BaseModel):
 
 # ---- Results ----
 
+class StudentOut(BaseModel):
+    studentId: str
+    studentName: str
+    gradeLevel: str
+
+
 class ResultOut(BaseModel):
     id: str
     studentId: str

@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.deps import require_admin, require_student, Principal
 from app.models import Result, User
-from app.schemas import ResultOut
+from app.schemas import ResultOut, StudentOut
 
 router = APIRouter(prefix="/api/results", tags=["results"])
 
@@ -49,3 +49,10 @@ def list_my_results(db: Session = Depends(get_db), student: User = Depends(requi
     )
     return [to_out(r) for r in results]
 
+
+
+@router.get("/students", response_model=list[StudentOut])
+def list_students(db: Session = Depends(get_db), _: Principal = Depends(require_admin)):
+    """Every registered student (name, ID, class only), whether or not they have taken an exam."""
+    users = db.query(User).order_by(User.grade_level, User.student_name).all()
+    return [StudentOut(studentId=u.student_id, studentName=u.student_name, gradeLevel=u.grade_level) for u in users]

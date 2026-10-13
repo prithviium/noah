@@ -103,6 +103,10 @@ class DataStore {
         return this._fetch('/results');
     }
 
+    getStudents() {
+        return this._fetch('/results/students');
+    }
+
     getResultsForStudent() {
         return this._fetch('/results/mine');
     }
