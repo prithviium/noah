@@ -587,7 +587,7 @@ class AppController {
         document.getElementById('displayStudentName').innerText = currentUser.studentName || 'Student';
         document.getElementById('displayStudentGrade').innerText = currentUser.gradeLevel || 'Class 5';
         this.toggleStudentDashboard(false);
-        document.getElementById('displayStudentId').innerText = currentUser.studentId || 'STU-5001';
+        document.getElementById('displayStudentId').innerText = currentUser.studentId || '—';
 
         if (studentPapersList) {
             if (gradePapers.length === 0) {
@@ -847,7 +847,7 @@ class AppController {
             active: true,
             phase: 'asking',
             studentName: currentUser.studentName || 'Student',
-            studentId: currentUser.studentId || 'STU-5001',
+            studentId: currentUser.studentId || '—',
             gradeLevel: currentUser.gradeLevel || 'Class 5',
             selectedPaper: paper,
             attemptId: attempt.attemptId,
