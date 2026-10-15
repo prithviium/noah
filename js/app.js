@@ -1597,69 +1597,15 @@ class AppController {
 
     async downloadStudentReport(student, className, attempts) {
         await this.ensureJsPdf();
-        const doc = new window.jspdf.jsPDF({ unit: 'pt', format: 'a4' });
-        const M = 48, W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
-        let y = M;
-        const room = (h) => { if (y + h > H - M) { doc.addPage(); y = M; } };
-        const text = (str, size = 10, style = 'normal', color = 20) => {
-            doc.setFont('helvetica', style); doc.setFontSize(size); doc.setTextColor(color);
-            doc.splitTextToSize(String(str), W - 2 * M).forEach(line => { room(size * 1.5); doc.text(line, M, y); y += size * 1.5; });
-        };
-        const heading = (str) => { y += 10; room(30); text(str.toUpperCase(), 8, 'bold', 110); doc.setDrawColor(200); doc.line(M, y - 6, W - M, y - 6); y += 2; };
-
-        const results = [...student.results];
-        text('Cognify NOAH', 9, 'bold', 110);
-        text('Student performance report', 22, 'normal');
-        y += 6;
-        text(`${student.name}  ·  ${student.id}  ·  ${className}`, 11);
-        text(`Generated ${new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}`, 9, 'normal', 110);
-
-        if (results.length === 0) {
-            heading('Summary');
-            text('This student has not taken an exam yet.');
-        } else {
-            const scores = results.map(r => Number(r.score) || 0);
-            const avg = Math.round(scores.reduce((t, s) => t + s, 0) / scores.length);
-            const sum = k => results.reduce((t, r) => t + (Number(r[k]) || 0), 0);
-            const topicCounts = {};
-            results.forEach(r => (r.strugglingTopics || []).forEach(t => { topicCounts[t] = (topicCounts[t] || 0) + 1; }));
-            const topics = Object.entries(topicCounts).sort((a, b) => b[1] - a[1]);
-
-            heading('Summary');
-            text(`Exams taken: ${results.length}     Average: ${avg}%     Best: ${Math.max(...scores)}%     Passed (60% or above): ${scores.filter(s => s >= 60).length} of ${results.length}`);
-            text(`Answers overall: ${sum('correctCount')} correct, ${sum('partialCount')} partial, ${sum('wrongCount')} wrong`);
-
-            heading('Prognosis');
-            text(this.studentInsight(results, avg, topics));
-
-            heading('Topics to revisit');
-            text(topics.length ? topics.map(([t, n]) => `${t} (${n})`).join(', ') : 'No weak topics flagged.');
-
-            heading('Exam history');
-            const cols = [M, M + 190, M + 290, M + 400, W - M];
-            doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(110);
-            ['PAPER', 'DATE', 'RIGHT / PART / WRONG', 'SCORE'].forEach((h, i) => doc.text(h, i === 3 ? cols[4] : cols[i], y, i === 3 ? { align: 'right' } : undefined));
-            y += 14;
-            results.forEach(r => {
-                const title = doc.splitTextToSize(String(r.testTitle), 175);
-                room(title.length * 13 + 6);
-                doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(20);
-                doc.text(title, cols[0], y);
-                doc.text(String(r.date), cols[1], y);
-                doc.text(`${r.correctCount} / ${r.partialCount} / ${r.wrongCount}`, cols[2], y);
-                doc.text(`${r.score}%`, cols[4], y, { align: 'right' });
-                y += title.length * 13 + 6;
-                doc.setDrawColor(225); doc.line(M, y - 9, W - M, y - 9);
-            });
-        }
-
-        if (attempts && attempts.length) {
-            heading('Attempts and retakes');
-            attempts.forEach(p => text(`${p.paperTitle}: ${p.attempts} ${p.attempts === 1 ? 'attempt' : 'attempts'}, ${p.approved ? 'retake approved' : 'locked until approved'}`));
-        }
-
-        const safe = student.name.replace(/[^\w]+/g, '_');
-        doc.save(`NOAH_report_${safe}_${student.id}.pdf`);
+        const results = student.results;
+        const scores = results.map(r => Number(r.score) || 0);
+        const avg = scores.length ? Math.round(scores.reduce((t, s) => t + s, 0) / scores.length) : 0;
+        const topicCounts = {};
+        results.forEach(r => (r.strugglingTopics || []).forEach(t => { topicCounts[t] = (topicCounts[t] || 0) + 1; }));
+        const topics = Object.entries(topicCounts).sort((x, y) => y[1] - x[1]);
+        const insight = results.length ? this.studentInsight(results, avg, topics) : '';
+        const doc = window.reportPdf.build(window.jspdf.jsPDF, { student, className, attempts, insight, topics });
+        doc.save(`NOAH_report_${student.name.replace(/[^\w]+/g, '_')}_${student.id}.pdf`);
     }
 
     bindAdminEvents() {
