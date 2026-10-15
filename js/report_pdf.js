@@ -1,17 +1,15 @@
 /**
  * Cognify - NOAH student performance report (PDF)
  * Builds an A4 document with jsPDF: a masthead, the figures that matter, a
- * hand-drawn score trend, the answer split, weak topics, exam history and
- * retake status. Vector only; no images, no fonts to download.
+ * performance summary, a hand-drawn score trend and weak topics. Vector only; no images, no fonts to download.
  */
 (function () {
     const INK = '#1F2328';
     const SOFT = '#656D76';
     const HAIR = '#D0D7DE';
     const GOOD = '#1A7F37';
-    const MID = '#9A6700';
     const BAD = '#D1242F';
-    const WASH = { good: '#DAFBE1', mid: '#FFF8C5', bad: '#FFEBE9', none: '#F1F0EC' };
+    const WASH = { bad: '#FFEBE9' };
 
     const rgb = (hex) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
 
@@ -22,9 +20,8 @@
         const [from, to, t] = p <= 50 ? [A, B, p / 50] : [B, C, (p - 50) / 50];
         return from.map((c, k) => Math.round(c + (to[k] - c) * t));
     }
-    const washFor = (pct) => (pct >= 70 ? WASH.good : pct >= 50 ? WASH.mid : WASH.bad);
 
-    function build(JsPDF, { student, className, attempts, insight, topics }) {
+    function build(JsPDF, { student, className, insight, topics }) {
         const doc = new JsPDF({ unit: 'pt', format: 'a4', compress: true });
         const PW = doc.internal.pageSize.getWidth();
         const PH = doc.internal.pageSize.getHeight();
@@ -91,8 +88,6 @@
             const avg = Math.round(scores.reduce((t, s) => t + s, 0) / scores.length);
             const best = Math.max(...scores);
             const passed = scores.filter(s => s >= 60).length;
-            const sum = (k) => results.reduce((t, r) => t + (Number(r[k]) || 0), 0);
-            const correct = sum('correctCount'), partial = sum('partialCount'), wrong = sum('wrongCount');
 
             // ---------- Key figures ----------
             const figs = [
@@ -154,35 +149,6 @@
             });
             y += chartH + 14;
 
-            // ---------- Answers overall ----------
-            section('Answers overall');
-            const total = Math.max(correct + partial + wrong, 1);
-            const seg = [[correct, GOOD, 'Correct'], [partial, MID, 'Partial'], [wrong, BAD, 'Wrong']];
-            const barH = 10;
-            fill('#E6EAEE'); doc.roundedRect(M, y, CW, barH, 5, 5, 'F');
-            doc.saveGraphicsState();
-            doc.roundedRect(M, y, CW, barH, 5, 5, null);
-            doc.clip();
-            doc.discardPath();
-            let bx = M;
-            seg.forEach(([n, hex]) => {
-                const w = (n / total) * CW;
-                if (w <= 0) return;
-                fill(hex); doc.rect(bx, y, w, barH, 'F');
-                bx += w;
-            });
-            doc.restoreGraphicsState();
-            y += barH + 20;
-            seg.forEach(([n, hex, label], i) => {
-                const x = M + i * (CW / 3);
-                fill(hex); doc.circle(x + 4, y - 3, 3.5, 'F');
-                font('helvetica', 'normal', 10, INK);
-                doc.text(`${label}`, x + 14, y);
-                font('helvetica', 'bold', 10, INK);
-                doc.text(`${n}  (${Math.round((n / total) * 100)}%)`, x + 14 + doc.getTextWidth(label) + 8, y);
-            });
-            y += 12;
-
             // ---------- Topics to revisit ----------
             section('Topics to revisit');
             if (topics.length) {
@@ -201,60 +167,6 @@
                 para('No weak topics have been flagged.', { size: 10, c: SOFT });
             }
 
-            // ---------- Exam history ----------
-            room(150);
-            section('Exam history');
-            const cx = { paper: M, date: M + 218, split: M + 300, score: PW - M };
-            const head = () => {
-                font('helvetica', 'bold', 8, SOFT);
-                doc.text('PAPER', cx.paper, y, { charSpace: 0.8 });
-                doc.text('DATE', cx.date, y, { charSpace: 0.8 });
-                doc.text('RIGHT / PARTIAL / WRONG', cx.split, y, { charSpace: 0.8 });
-                doc.text('SCORE', cx.score, y, { align: 'right' });
-                y += 8;
-                rule(y, INK, 0.8);
-                y += 6;
-            };
-            room(60); head();
-            results.forEach(r => {
-                const title = doc.splitTextToSize(String(r.testTitle), 200);
-                const rowH = Math.max(title.length * 13, 18) + 10;
-                if (room(rowH + 4)) { head(); }
-                const s = Number(r.score) || 0;
-                font('helvetica', 'normal', 10, INK);
-                doc.text(title, cx.paper, y + 12);
-                font('helvetica', 'normal', 9.5, SOFT);
-                doc.text(dateOf(r), cx.date, y + 12);
-                doc.text(`${r.correctCount} / ${r.partialCount} / ${r.wrongCount}`, cx.split, y + 12);
-                const label = `${s}%`;
-                font('helvetica', 'bold', 9.5, scoreRgb(s));
-                const w = doc.getTextWidth(label) + 18;
-                fill(washFor(s)); doc.roundedRect(cx.score - w, y + 1, w, 17, 8.5, 8.5, 'F');
-                doc.text(label, cx.score - w / 2, y + 12.6, { align: 'center' });
-                y += rowH;
-                rule(y - 4, HAIR, 0.5);
-            });
-        }
-
-        // ---------- Attempts and retakes ----------
-        if (attempts && attempts.length) {
-            section('Attempts and retakes');
-            attempts.forEach(p => {
-                room(24);
-                font('helvetica', 'normal', 10, INK);
-                const title = doc.splitTextToSize(p.paperTitle, 300)[0];
-                doc.text(title, M, y + 11);
-                font('helvetica', 'normal', 9.5, SOFT);
-                doc.text(`${p.attempts} ${p.attempts === 1 ? 'attempt' : 'attempts'}`, M + 330, y + 11);
-                const label = p.approved ? 'Retake approved' : 'Locked until approved';
-                font('helvetica', 'bold', 8.5, p.approved ? GOOD : SOFT);
-                const w = doc.getTextWidth(label) + 18;
-                fill(p.approved ? WASH.good : WASH.none);
-                doc.roundedRect(PW - M - w, y, w, 17, 8.5, 8.5, 'F');
-                doc.text(label, PW - M - w / 2, y + 11.6, { align: 'center' });
-                y += 26;
-                rule(y - 6, HAIR, 0.5);
-            });
         }
 
         // ---------- Running footer ----------

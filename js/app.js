@@ -1604,7 +1604,7 @@ class AppController {
         results.forEach(r => (r.strugglingTopics || []).forEach(t => { topicCounts[t] = (topicCounts[t] || 0) + 1; }));
         const topics = Object.entries(topicCounts).sort((x, y) => y[1] - x[1]);
         const insight = results.length ? this.studentInsight(results, avg, topics) : '';
-        const doc = window.reportPdf.build(window.jspdf.jsPDF, { student, className, attempts, insight, topics });
+        const doc = window.reportPdf.build(window.jspdf.jsPDF, { student, className, insight, topics });
         doc.save(`NOAH_report_${student.name.replace(/[^\w]+/g, '_')}_${student.id}.pdf`);
     }
 
