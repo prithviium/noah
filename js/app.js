@@ -581,6 +581,14 @@ class AppController {
         const userGrade = currentUser.gradeLevel || 'Class 5';
 
         const gradePapers = await window.dataStore.getPapersForGrade(userGrade);
+        let attempted = new Set(), approved = new Set();
+        try {
+            const status = await window.dataStore.getMyAttemptStatus();
+            attempted = new Set(status.attemptedPaperIds);
+            approved = new Set(status.approvedPaperIds);
+        } catch (err) {
+            // Status is only for display; the server enforces the lock either way.
+        }
         const widgetSelect = document.getElementById('widgetPaperSelect');
         const studentPapersList = document.getElementById('studentAssignedPapersList');
 
@@ -598,15 +606,22 @@ class AppController {
                     </div>
                 `;
             } else {
-                studentPapersList.innerHTML = gradePapers.map(paper => `
+                studentPapersList.innerHTML = gradePapers.map(paper => {
+                    const locked = attempted.has(paper.id) && !approved.has(paper.id);
+                    const retake = attempted.has(paper.id) && approved.has(paper.id);
+                    return `
                     <div data-reveal class="rule-row grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 py-5">
                         <div class="min-w-0">
                             <p class="text-lg leading-snug">${this.esc(paper.title)}</p>
-                            <p class="mt-1 text-xs text-muted">${this.esc(paper.gradeLevel)} · ${paper.questions.length} oral questions</p>
+                            <p class="mt-1 text-xs text-muted">${this.esc(paper.gradeLevel)} · ${paper.questions.length} oral questions
+                                ${locked ? '<span class="pill ml-2">Attempted</span>' : ''}${retake ? '<span class="pill pill-ok ml-2">Retake approved</span>' : ''}</p>
+                            ${locked ? '<p class="mt-1 text-xs text-muted">Your teacher must approve another attempt.</p>' : ''}
                         </div>
-                        <button type="button" data-start-paper="${this.esc(paper.id)}" class="btn btn-primary btn-sm">Start exam</button>
-                    </div>
-                `).join('');
+                        ${locked
+                            ? '<button type="button" disabled class="btn btn-outline btn-sm">Attempted</button>'
+                            : `<button type="button" data-start-paper="${this.esc(paper.id)}" class="btn btn-primary btn-sm">${retake ? 'Retake exam' : 'Start exam'}</button>`}
+                    </div>`;
+                }).join('');
             }
             this.revealIn(studentPapersList);
         }
@@ -1406,7 +1421,7 @@ class AppController {
         const classOf = (g) => /^\d+$/.test(String(g).trim()) ? `Class ${String(g).trim()}` : g;
         (this.adminStudents || []).forEach(s => {
             const cls = classes[classOf(s.gradeLevel)] ||= {};
-            cls[s.studentId] ||= { id: s.studentId, name: s.studentName, results: [] };
+            (cls[s.studentId] ||= { id: s.studentId, name: s.studentName, results: [] }).userId = s.userId;
         });
         (this.adminResults || []).forEach(r => {
             const cls = classes[classOf(r.gradeLevel)] ||= {};
@@ -1443,6 +1458,7 @@ class AppController {
             hint.classList.add('hidden');
             panel.classList.remove('hidden');
             this.renderStudentDashboard(s.results, 'adminStudentDashboardBody');
+            this.renderAdminStudentTools(s);
             this.revealIn(panel);
         };
         const pickClass = (name) => {
@@ -1510,6 +1526,140 @@ class AppController {
                 }
             });
         }
+    }
+
+    // Below a student's dashboard: retake approvals, then the PDF report.
+    async renderAdminStudentTools(student) {
+        const body = document.getElementById('adminStudentDashboardBody');
+        if (!body) return;
+        let tools = document.getElementById('adminStudentTools');
+        if (!tools) {
+            tools = document.createElement('div');
+            tools.id = 'adminStudentTools';
+            body.after(tools);
+        }
+        const className = this.adminClass;
+        let attempts = [];
+        try {
+            attempts = student.userId ? await window.dataStore.getStudentAttempts(student.userId) : [];
+        } catch (err) {
+            attempts = [];
+        }
+        tools.innerHTML = `
+            <div class="dash-card mt-4">
+                <h4 class="eyebrow mb-3">Attempts and retakes</h4>
+                ${attempts.length ? attempts.map(p => `
+                    <div class="rule-row flex flex-wrap items-center justify-between gap-3 py-3">
+                        <div class="min-w-0">
+                            <p class="text-sm">${this.esc(p.paperTitle)}</p>
+                            <p class="num text-xs text-muted">${p.attempts} ${p.attempts === 1 ? 'attempt' : 'attempts'} · ${p.approved ? 'retake approved' : 'locked until approved'}</p>
+                        </div>
+                        <button type="button" data-retake="${p.approved ? 'revoke' : 'approve'}" data-paper="${this.esc(p.paperId)}" class="btn btn-outline btn-sm">${p.approved ? 'Revoke retake' : 'Approve retake'}</button>
+                    </div>`).join('') : '<p class="text-sm text-muted">No papers attempted yet.</p>'}
+            </div>
+            <div class="dash-card mt-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h4 class="eyebrow mb-1">Report</h4>
+                    <p class="text-sm text-muted">A PDF summary of ${this.esc(student.name)}'s performance.</p>
+                </div>
+                <button type="button" id="adminReportBtn" class="btn btn-primary btn-sm">Download report (PDF)</button>
+            </div>`;
+        tools.onclick = async (e) => {
+            const retake = e.target.closest('[data-retake]');
+            if (retake) {
+                retake.disabled = true;
+                try {
+                    if (retake.dataset.retake === 'approve') await window.dataStore.approveRetake(student.userId, retake.dataset.paper);
+                    else await window.dataStore.revokeRetake(student.userId, retake.dataset.paper);
+                } catch (err) {
+                    alert(err.message || 'Could not update the retake approval.');
+                }
+                this.renderAdminStudentTools(student);
+                return;
+            }
+            if (e.target.closest('#adminReportBtn')) {
+                const btn = document.getElementById('adminReportBtn');
+                btn.disabled = true;
+                try {
+                    await this.downloadStudentReport(student, className, attempts);
+                } catch (err) {
+                    alert('Could not create the PDF. Check your connection and try again.');
+                }
+                btn.disabled = false;
+            }
+        };
+    }
+
+    async ensureJsPdf() {
+        if (window.jspdf) return;
+        await window.documentParser.loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    }
+
+    async downloadStudentReport(student, className, attempts) {
+        await this.ensureJsPdf();
+        const doc = new window.jspdf.jsPDF({ unit: 'pt', format: 'a4' });
+        const M = 48, W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight();
+        let y = M;
+        const room = (h) => { if (y + h > H - M) { doc.addPage(); y = M; } };
+        const text = (str, size = 10, style = 'normal', color = 20) => {
+            doc.setFont('helvetica', style); doc.setFontSize(size); doc.setTextColor(color);
+            doc.splitTextToSize(String(str), W - 2 * M).forEach(line => { room(size * 1.5); doc.text(line, M, y); y += size * 1.5; });
+        };
+        const heading = (str) => { y += 10; room(30); text(str.toUpperCase(), 8, 'bold', 110); doc.setDrawColor(200); doc.line(M, y - 6, W - M, y - 6); y += 2; };
+
+        const results = [...student.results];
+        text('Cognify NOAH', 9, 'bold', 110);
+        text('Student performance report', 22, 'normal');
+        y += 6;
+        text(`${student.name}  ·  ${student.id}  ·  ${className}`, 11);
+        text(`Generated ${new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' })}`, 9, 'normal', 110);
+
+        if (results.length === 0) {
+            heading('Summary');
+            text('This student has not taken an exam yet.');
+        } else {
+            const scores = results.map(r => Number(r.score) || 0);
+            const avg = Math.round(scores.reduce((t, s) => t + s, 0) / scores.length);
+            const sum = k => results.reduce((t, r) => t + (Number(r[k]) || 0), 0);
+            const topicCounts = {};
+            results.forEach(r => (r.strugglingTopics || []).forEach(t => { topicCounts[t] = (topicCounts[t] || 0) + 1; }));
+            const topics = Object.entries(topicCounts).sort((a, b) => b[1] - a[1]);
+
+            heading('Summary');
+            text(`Exams taken: ${results.length}     Average: ${avg}%     Best: ${Math.max(...scores)}%     Passed (60% or above): ${scores.filter(s => s >= 60).length} of ${results.length}`);
+            text(`Answers overall: ${sum('correctCount')} correct, ${sum('partialCount')} partial, ${sum('wrongCount')} wrong`);
+
+            heading('Prognosis');
+            text(this.studentInsight(results, avg, topics));
+
+            heading('Topics to revisit');
+            text(topics.length ? topics.map(([t, n]) => `${t} (${n})`).join(', ') : 'No weak topics flagged.');
+
+            heading('Exam history');
+            const cols = [M, M + 190, M + 290, M + 400, W - M];
+            doc.setFont('helvetica', 'bold'); doc.setFontSize(8); doc.setTextColor(110);
+            ['PAPER', 'DATE', 'RIGHT / PART / WRONG', 'SCORE'].forEach((h, i) => doc.text(h, i === 3 ? cols[4] : cols[i], y, i === 3 ? { align: 'right' } : undefined));
+            y += 14;
+            results.forEach(r => {
+                const title = doc.splitTextToSize(String(r.testTitle), 175);
+                room(title.length * 13 + 6);
+                doc.setFont('helvetica', 'normal'); doc.setFontSize(10); doc.setTextColor(20);
+                doc.text(title, cols[0], y);
+                doc.text(String(r.date), cols[1], y);
+                doc.text(`${r.correctCount} / ${r.partialCount} / ${r.wrongCount}`, cols[2], y);
+                doc.text(`${r.score}%`, cols[4], y, { align: 'right' });
+                y += title.length * 13 + 6;
+                doc.setDrawColor(225); doc.line(M, y - 9, W - M, y - 9);
+            });
+        }
+
+        if (attempts && attempts.length) {
+            heading('Attempts and retakes');
+            attempts.forEach(p => text(`${p.paperTitle}: ${p.attempts} ${p.attempts === 1 ? 'attempt' : 'attempts'}, ${p.approved ? 'retake approved' : 'locked until approved'}`));
+        }
+
+        const safe = student.name.replace(/[^\w]+/g, '_');
+        doc.save(`NOAH_report_${safe}_${student.id}.pdf`);
     }
 
     bindAdminEvents() {

@@ -81,6 +81,7 @@ class PaperOut(BaseModel):
 # ---- Results ----
 
 class StudentOut(BaseModel):
+    userId: str
     studentId: str
     studentName: str
     gradeLevel: str
@@ -123,3 +124,15 @@ class AttemptGradeRequest(BaseModel):
     # grader (LLM cost) — a spoken answer is nowhere near this long.
     transcript: str = Field(max_length=4000)
     retryCount: int = Field(default=0, ge=0, le=10)
+
+
+class AttemptStatusOut(BaseModel):
+    attemptedPaperIds: list[str]
+    approvedPaperIds: list[str]
+
+
+class PaperAttemptOut(BaseModel):
+    paperId: str
+    paperTitle: str
+    attempts: int
+    approved: bool

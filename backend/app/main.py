@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
 from app.database import Base, engine
-from app.routers import attempts, auth, papers, results
+from app.routers import attempts, auth, papers, results, retakes
 
 Base.metadata.create_all(bind=engine)
 
@@ -14,6 +14,7 @@ app.include_router(auth.router)
 app.include_router(papers.router)
 app.include_router(attempts.router)
 app.include_router(results.router)
+app.include_router(retakes.router)
 
 
 @app.middleware("http")

@@ -107,6 +107,22 @@ class DataStore {
         return this._fetch('/results/students');
     }
 
+    getMyAttemptStatus() {
+        return this._fetch('/attempts/mine');
+    }
+
+    getStudentAttempts(userId) {
+        return this._fetch(`/retakes/${encodeURIComponent(userId)}`);
+    }
+
+    approveRetake(userId, paperId) {
+        return this._fetch(`/retakes/${encodeURIComponent(userId)}/${encodeURIComponent(paperId)}`, { method: 'POST' });
+    }
+
+    revokeRetake(userId, paperId) {
+        return this._fetch(`/retakes/${encodeURIComponent(userId)}/${encodeURIComponent(paperId)}`, { method: 'DELETE' });
+    }
+
     getResultsForStudent() {
         return this._fetch('/results/mine');
     }

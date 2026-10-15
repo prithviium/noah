@@ -82,6 +82,19 @@ class ExamAttempt(Base):
     answers = relationship("AttemptAnswer", back_populates="attempt", cascade="all, delete-orphan")
 
 
+class RetakeApproval(Base):
+    """An admin's one-time permission for a student to sit a paper again. A
+    paper that has already been attempted is locked until one of these exists;
+    starting the new attempt uses it up."""
+    __tablename__ = "retake_approvals"
+    __table_args__ = (UniqueConstraint("student_user_id", "paper_id", name="uq_retake_student_paper"),)
+
+    id = Column(String, primary_key=True, default=gen_id)
+    student_user_id = Column(String, ForeignKey("users.id"), nullable=False, index=True)
+    paper_id = Column(String, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
 class AttemptAnswer(Base):
     __tablename__ = "attempt_answers"
     # A question can be graded once per attempt, so a student can't keep

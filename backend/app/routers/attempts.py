@@ -8,9 +8,9 @@ from app import ratelimit
 from app.database import get_db
 from app.deps import require_student
 from app.grading import evaluate_answer, evaluate_answer_llm
-from app.models import AttemptAnswer, ExamAttempt, Result, TestPaper, User
+from app.models import AttemptAnswer, ExamAttempt, Result, RetakeApproval, TestPaper, User
 from app.routers.results import to_out
-from app.schemas import AttemptGradeRequest, AttemptOut, AttemptStart, GradeResult, ResultOut
+from app.schemas import AttemptGradeRequest, AttemptOut, AttemptStart, AttemptStatusOut, GradeResult, ResultOut
 
 router = APIRouter(prefix="/api/attempts", tags=["attempts"])
 
@@ -31,6 +31,14 @@ def _own_attempt(db: Session, attempt_id: str, student: User) -> ExamAttempt:
     return attempt
 
 
+@router.get("/mine", response_model=AttemptStatusOut)
+def my_attempt_status(db: Session = Depends(get_db), student: User = Depends(require_student)):
+    """Which papers this student has already sat, and which of those an admin has re-opened."""
+    attempted = {a.paper_id for a in db.query(ExamAttempt).filter(ExamAttempt.student_user_id == student.id)}
+    approved = {r.paper_id for r in db.query(RetakeApproval).filter(RetakeApproval.student_user_id == student.id)}
+    return AttemptStatusOut(attemptedPaperIds=sorted(attempted), approvedPaperIds=sorted(approved))
+
+
 @router.post("", response_model=AttemptOut)
 def start_attempt(payload: AttemptStart, db: Session = Depends(get_db), student: User = Depends(require_student)):
     ratelimit.hit(db, f"attempt-start:{student.id}", *START_ATTEMPT_LIMIT)
@@ -41,6 +49,22 @@ def start_attempt(payload: AttemptStart, db: Session = Depends(get_db), student:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "This paper is not assigned to your class")
     if not paper.questions:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "This paper has no questions")
+
+    # One sitting per paper. A second one needs an admin's approval, which is
+    # used up by starting it.
+    already = db.query(ExamAttempt).filter(
+        ExamAttempt.student_user_id == student.id, ExamAttempt.paper_id == paper.id
+    ).first()
+    if already is not None:
+        approval = db.query(RetakeApproval).filter(
+            RetakeApproval.student_user_id == student.id, RetakeApproval.paper_id == paper.id
+        ).first()
+        if approval is None:
+            raise HTTPException(
+                status.HTTP_403_FORBIDDEN,
+                "You have already attempted this paper. Ask your teacher to approve another attempt.",
+            )
+        db.delete(approval)
 
     attempt = ExamAttempt(
         student_user_id=student.id,

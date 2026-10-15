@@ -55,4 +55,4 @@ def list_my_results(db: Session = Depends(get_db), student: User = Depends(requi
 def list_students(db: Session = Depends(get_db), _: Principal = Depends(require_admin)):
     """Every registered student (name, ID, class only), whether or not they have taken an exam."""
     users = db.query(User).order_by(User.grade_level, User.student_name).all()
-    return [StudentOut(studentId=u.student_id, studentName=u.student_name, gradeLevel=u.grade_level) for u in users]
+    return [StudentOut(userId=u.id, studentId=u.student_id, studentName=u.student_name, gradeLevel=u.grade_level) for u in users]
