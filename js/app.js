@@ -1457,7 +1457,7 @@ class AppController {
                 return `<button type="button" role="option" data-student="${this.esc(s.id)}" class="btn btn-outline btn-sm w-full justify-between">${this.esc(s.name)} <span class="num text-muted">${this.esc(s.id)} · ${avg}</span></button>`;
             }).join('');
             resetStudent(`Select a student (${students.length})`);
-            blank('Now pick a student from the list to see their performance.');
+            blank('Now pick a student to see their performance.');
         };
 
         if (names.length === 0) {
@@ -1477,7 +1477,7 @@ class AppController {
         trigger.disabled = true;
         list.innerHTML = '';
         resetStudent('Select a class first');
-        blank('Choose a class at the top right, then pick a student from the list to see their performance.');
+        blank('Choose a class, then pick a student, to see their performance.');
         if (names.includes(this.adminClass)) pickClass(this.adminClass);
 
         tabs.onclick = (e) => {
