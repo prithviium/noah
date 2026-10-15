@@ -25,7 +25,7 @@ asking, listening or speaking, and results computed on the server so a score can
 ## Operating Context
 Students use a browser microphone, in full screen, on a laptop or phone; the exam locks into full screen and ends only
 on completion or "Submit test". Teachers upload PDFs or photos of papers (parsed with PDF.js and OCR) and read results
-in a dashboard, exporting CSV. Voice input needs a Chromium-family browser; other browsers fall back to typing.
+in a dashboard. Voice input needs a Chromium-family browser; other browsers fall back to typing.
 
 ## Capabilities and Constraints
 - Stack (existing, not changing): FastAPI backend (SQLite locally, Postgres in production), vanilla JS front end, Tailwind
