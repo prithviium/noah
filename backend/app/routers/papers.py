@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.deps import get_current_principal, require_admin, Principal
-from app.models import TestPaper, User
+from app.models import ExamAttempt, TestPaper, User
 from app.schemas import PaperCreate, PaperOut
 
 router = APIRouter(prefix="/api/papers", tags=["papers"])
@@ -94,6 +94,10 @@ def delete_paper(paper_id: str, db: Session = Depends(get_db), _: Principal = De
     paper = db.get(TestPaper, paper_id)
     if not paper:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Paper not found")
+    # Sittings still in progress can't be graded without the paper; drop them so
+    # those students aren't left with an attempt that can never finish.
+    for a in db.query(ExamAttempt).filter(ExamAttempt.paper_id == paper_id, ExamAttempt.result_id.is_(None)):
+        db.delete(a)
     db.delete(paper)
     db.commit()
 

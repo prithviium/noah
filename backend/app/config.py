@@ -43,6 +43,7 @@ class Settings(BaseSettings):
     # Optional: if unset, grading silently falls back to the keyword-based
     # grader instead of failing the app at startup.
     gemini_api_key: str = ""
+    gemini_model: str = "gemini-3.6-flash"
 
     @model_validator(mode="after")
     def _check_secrets(self):
@@ -57,6 +58,8 @@ class Settings(BaseSettings):
                 raise ValueError(f"{name} is a placeholder or too short (minimum {floor} characters)")
             if len(value) < advised:
                 log.warning("%s is only %d characters; use at least %d random characters", name, len(value), advised)
+        if not self.gemini_api_key:
+            log.warning("GEMINI_API_KEY is not set: every answer is graded by the keyword grader")
         return self
 
     class Config:

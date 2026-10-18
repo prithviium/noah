@@ -4,14 +4,14 @@ rubric (keywords/acceptedAnswers) never has to be sent to the student's
 browser to be graded.
 """
 import json
+import logging
 import re
 
 import requests
 
 from app.config import settings
 
-GEMINI_MODEL = "gemini-3.6-flash"
-GEMINI_URL = f"https://generativelanguage.googleapis.com/v1beta/models/{GEMINI_MODEL}:generateContent"
+log = logging.getLogger("noah.grading")
 
 GRADE_RESPONSE_SCHEMA = {
     "type": "object",
@@ -76,7 +76,7 @@ matchedKeywords/missingKeywords must be drawn only from the rubric keywords."""
 
     try:
         resp = requests.post(
-            GEMINI_URL,
+            f"https://generativelanguage.googleapis.com/v1beta/models/{settings.gemini_model}:generateContent",
             # In a header, not the query string, so it can't end up in URL logs.
             headers={"x-goog-api-key": settings.gemini_api_key},
             json={
@@ -99,6 +99,7 @@ matchedKeywords/missingKeywords must be drawn only from the rubric keywords."""
 
         status = result["status"]
         if status not in ("correct", "partially_correct", "incorrect"):
+            log.warning("Gemini returned an unknown verdict; using the keyword grader")
             return None
         # The score is fixed by the verdict, so a manipulated or sloppy score
         # field can't award more than the verdict allows.
@@ -114,7 +115,10 @@ matchedKeywords/missingKeywords must be drawn only from the rubric keywords."""
             "missingKeywords": result.get("missingKeywords") or [],
             "topicTag": topic_tag,
         }
-    except Exception:
+    except Exception as err:
+        # Without this, a bad model name or an exhausted quota silently moves the
+        # whole class onto the weaker keyword grader.
+        log.warning("Gemini grading failed, using the keyword grader: %s", err.__class__.__name__)
         return None
 
 
@@ -126,6 +130,13 @@ EXPLANATORY_PHRASES = [
 
 def _clean(text: str) -> str:
     return re.sub(r"[^\w\s]", "", text.lower()).strip()
+
+
+def _has_keyword(kw: str, clean_transcript: str) -> bool:
+    # Whole words only ("ant" must not match "important"); the keyword is cleaned
+    # the same way as the transcript so punctuation in it can still match.
+    kw = _clean(kw)
+    return bool(kw) and re.search(rf"\b{re.escape(kw)}\b", clean_transcript) is not None
 
 
 def evaluate_answer(question: dict, transcript: str) -> dict:
@@ -151,7 +162,7 @@ def evaluate_answer(question: dict, transcript: str) -> dict:
 
     # 1. Lazy single-word answers
     if len(words) < 3:
-        matched = [kw for kw in keywords if kw.lower() in clean_transcript]
+        matched = [kw for kw in keywords if _has_keyword(kw, clean_transcript)]
         return {
             "status": "incorrect",
             "score": 0,
@@ -170,7 +181,7 @@ def evaluate_answer(question: dict, transcript: str) -> dict:
     matched_keywords = []
     missing_keywords = []
     for kw in keywords:
-        if kw.lower() in clean_transcript:
+        if _has_keyword(kw, clean_transcript):
             matched_keywords.append(kw)
         else:
             missing_keywords.append(kw)

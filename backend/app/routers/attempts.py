@@ -66,6 +66,17 @@ def start_attempt(payload: AttemptStart, db: Session = Depends(get_db), student:
     # on Postgres. Both are released by the commit/rollback below.
     with _start_lock:
         db.query(User).filter(User.id == student.id).with_for_update().one()
+        # A sitting that never finished (closed tab, dropped connection) is
+        # resumed, not locked: answered questions come back as 409 and the
+        # client skips them.
+        unfinished = db.query(ExamAttempt).filter(
+            ExamAttempt.student_user_id == student.id,
+            ExamAttempt.paper_id == paper.id,
+            ExamAttempt.result_id.is_(None),
+        ).order_by(ExamAttempt.created_at.desc()).first()
+        if unfinished is not None:
+            return AttemptOut(attemptId=unfinished.id, questionCount=unfinished.question_count)
+
         # One sitting per paper. A second one needs an admin's approval, which is
         # used up by starting it.
         already = db.query(ExamAttempt).filter(
@@ -160,6 +171,9 @@ def grade_question(
 @router.post("/{attempt_id}/finish", response_model=ResultOut)
 def finish_attempt(attempt_id: str, db: Session = Depends(get_db), student: User = Depends(require_student)):
     attempt = _own_attempt(db, attempt_id, student)
+    # Lock the row so two simultaneous finishes can't both pass the check below
+    # (Postgres; SQLite ignores the lock and is single-process anyway).
+    db.refresh(attempt, with_for_update=True)
 
     # Idempotent: a retried request gets the same result back, never a second row.
     if attempt.result_id:
