@@ -27,13 +27,14 @@ app.include_router(results.router)
 app.include_router(retakes.router)
 
 
-# Same policy as vercel.json (which covers the statically served files). The
-# page still uses inline onclick handlers and style attributes, hence
-# 'unsafe-inline'; origins, framing, <base> and form targets are locked down.
+# Same policy as vercel.json (which covers the statically served files).
+# Scripts: no inline handlers; the one inline script (the import map) is allowed
+# by hash, so editing it in index.html means updating the hash here and in
+# vercel.json. styles keep 'unsafe-inline' because the UI sets style attributes.
 SECURITY_HEADERS = {
     "Content-Security-Policy": (
         "default-src 'self'; "
-        "script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com; "
+        "script-src 'self' 'sha256-XjDanZfcHMNHsWt8t/2t2L66q2lXdhcWukbragB2998=' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com; "
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
         "font-src 'self' https://fonts.gstatic.com; "
         "img-src 'self' data: blob:; "

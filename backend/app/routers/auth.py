@@ -2,6 +2,7 @@ import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import func
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -9,7 +10,7 @@ from app.database import get_db
 from app.deps import get_current_principal, Principal
 from app.models import User
 from app import ratelimit
-from app.schemas import AdminLoginRequest, LoginRequest, StudentSignupRequest, TokenResponse, UserOut
+from app.schemas import AdminLoginRequest, AuthConfig, LoginRequest, StudentSignupRequest, TokenResponse, UserOut
 from app.security import create_access_token, hash_password, verify_password
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -17,7 +18,14 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 # Limits (events per window, in seconds). Failure limits only count wrong
 # credentials, so a legitimate user is never throttled by logging in normally.
 LOGIN_IP_LIMIT = (30, 10 * 60)         # every login attempt from one address
-LOGIN_FAIL_LIMIT = (10, 15 * 60)       # wrong passwords against one email
+LOGIN_FAIL_LIMIT = (10, 15 * 60)       # wrong passwords for one email from one address
+LOGIN_FAIL_EMAIL_LIMIT = (100, 60 * 60)  # wrong passwords for one email from anywhere.
+                                       # Per-address counting alone lets a guesser
+                                       # rotate addresses; counting per email alone
+                                       # lets anyone who knows an email lock that
+                                       # student out with a few requests. Both
+                                       # together mean locking someone out takes
+                                       # failures from many addresses.
 SIGNUP_IP_LIMIT = (10, 60 * 60)        # accounts created from one address
 ADMIN_FAIL_IP_LIMIT = (5, 15 * 60)     # wrong passkeys from one address
 ADMIN_FAIL_ALL_LIMIT = (300, 60 * 60)   # wrong passkeys from anywhere: the
@@ -41,8 +49,19 @@ def _student_user_out(user: User) -> UserOut:
 @router.post("/signup", response_model=TokenResponse)
 def signup(payload: StudentSignupRequest, request: Request, db: Session = Depends(get_db)):
     ratelimit.hit(db, f"signup:ip:{ratelimit.client_ip(request)}", *SIGNUP_IP_LIMIT)
+    if settings.student_signup_code and not secrets.compare_digest(
+        payload.signup_code.strip().encode(), settings.student_signup_code.encode()
+    ):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Enter the class code your teacher gave you")
     if db.query(User).filter(func.lower(User.email) == payload.email).first():
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "An account with this email already exists")
+    if db.query(User).filter(
+        User.grade_level == payload.grade_level, func.lower(User.student_id) == payload.student_id.lower()
+    ).first():
+        raise HTTPException(
+            status.HTTP_400_BAD_REQUEST,
+            "That student ID is already registered for this class. Ask your teacher if this is a mistake.",
+        )
     user = User(
         email=payload.email,
         hashed_password=hash_password(payload.password),
@@ -51,27 +70,45 @@ def signup(payload: StudentSignupRequest, request: Request, db: Session = Depend
         grade_level=payload.grade_level,
     )
     db.add(user)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        # Two simultaneous signups with the same email or student ID: the
+        # unique indexes let exactly one through.
+        db.rollback()
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "An account with this email or student ID already exists")
     db.refresh(user)
     token = create_access_token(user.id, "student")
     return TokenResponse(token=token, user=_student_user_out(user))
 
 
+@router.get("/config", response_model=AuthConfig)
+def auth_config():
+    """Lets the signup form show the class-code field only when one is required."""
+    return AuthConfig(signupCodeRequired=bool(settings.student_signup_code))
+
+
 @router.post("/login", response_model=TokenResponse)
 def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)):
-    email_key = f"login:fail:{payload.email}"
-    ratelimit.hit(db, f"login:ip:{ratelimit.client_ip(request)}", *LOGIN_IP_LIMIT)
-    ratelimit.check(db, email_key, *LOGIN_FAIL_LIMIT)
+    ip = ratelimit.client_ip(request)
+    pair_key = f"login:fail:{payload.email}:{ip}"
+    email_key = f"login:fail:email:{payload.email}"
+    ratelimit.hit(db, f"login:ip:{ip}", *LOGIN_IP_LIMIT)
+    ratelimit.check(db, pair_key, *LOGIN_FAIL_LIMIT)
+    ratelimit.check(db, email_key, *LOGIN_FAIL_EMAIL_LIMIT)
 
     user = db.query(User).filter(func.lower(User.email) == payload.email).first()
     # Unknown emails still run a bcrypt check so response time doesn't reveal
     # whether the account exists.
     valid = verify_password(payload.password, user.hashed_password if user else _DUMMY_HASH)
     if not user or not valid:
+        ratelimit.record(db, pair_key)
         ratelimit.record(db, email_key)
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid email or password")
-    # A correct login wipes earlier typos so they don't count against the next one.
-    ratelimit.clear(db, email_key)
+    # A correct login wipes this address's earlier typos. The all-addresses
+    # count is left to age out, so an attacker can't reset it by logging in
+    # to an account of their own.
+    ratelimit.clear(db, pair_key)
     token = create_access_token(user.id, "student")
     return TokenResponse(token=token, user=_student_user_out(user))
 

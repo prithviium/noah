@@ -36,6 +36,7 @@ JWT_SECRET=choose-a-long-random-string
 ADMIN_PASSKEY=choose-an-admin-passkey
 # Optional
 GEMINI_API_KEY=
+STUDENT_SIGNUP_CODE=     # if set, students must enter this class code to sign up
 DATABASE_URL=            # defaults to a local SQLite file, backend/noah.db
 TRUSTED_PROXY_HOPS=0     # proxies in front of the app (see Rate limiting)
 ```
@@ -76,8 +77,9 @@ PRODUCT.md, DESIGN.md   product context and the design system
 
 - Answer keys (keywords and accepted answers) are never sent to student browsers, and grading feedback never names concepts a student missed.
 - Only `index.html`, `tailwind.css` and `js/` are served as static files; `.env`, the database and source are not reachable over HTTP. `/docs` is off unless `ENABLE_DOCS=1`.
-- Responses carry a CSP, `X-Frame-Options`, HSTS and `nosniff` (`main.py`, and `vercel.json` for Vercel's static files). CDN scripts use Subresource Integrity.
-- Student passwords must be 8-72 characters; emails are case-insensitive. Admin sessions last 8 hours and end when `ADMIN_PASSKEY` changes.
+- Responses carry a CSP (no inline scripts; the import map is allowed by hash, so update the hash in `main.py` and `vercel.json` if you edit it), `X-Frame-Options`, HSTS and `nosniff` (`main.py`, and `vercel.json` for Vercel's static files). CDN scripts use Subresource Integrity.
+- Student passwords must be 8-72 characters; emails are case-insensitive. The class must be one of Class 1-12 and a student ID is unique within its class. Set `STUDENT_SIGNUP_CODE` and give the code to your students to stop anyone else creating accounts.
+- Failed-login limits are counted per email and address together, plus a higher per-email cap, so one person can't lock a student out from a single address. Admin sessions last 8 hours and end when `ADMIN_PASSKEY` changes.
 - The LLM grader receives the student's answer as untrusted JSON data, and the score is fixed by its verdict.
 - Passwords are hashed with bcrypt; sessions are signed JWTs kept in `sessionStorage`, so closing the tab logs out.
 - Login, signup, admin login, starting an exam and grading are rate limited, with the counters stored in the database so they hold on serverless hosting. Set `TRUSTED_PROXY_HOPS` if you deploy behind reverse proxies other than Vercel.

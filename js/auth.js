@@ -35,7 +35,15 @@ class AuthManager {
         return !!(this.session && this.session.role === 'student');
     }
 
-    async signupStudent(email, password, name, studentId, gradeLevel) {
+    async signupCodeRequired() {
+        try {
+            return !!(await window.dataStore._fetch('/auth/config')).signupCodeRequired;
+        } catch (e) {
+            return false;
+        }
+    }
+
+    async signupStudent(email, password, name, studentId, gradeLevel, signupCode = '') {
         const res = await window.dataStore._fetch('/auth/signup', {
             method: 'POST',
             body: JSON.stringify({
@@ -43,7 +51,8 @@ class AuthManager {
                 password,
                 student_name: name,
                 student_id: studentId,
-                grade_level: gradeLevel
+                grade_level: gradeLevel,
+                signup_code: signupCode
             })
         });
         window.dataStore.setToken(res.token);

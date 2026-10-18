@@ -26,6 +26,10 @@
         "imports": {
             "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
             "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+        },
+        "integrity": {
+            "https://unpkg.com/three@0.160.0/build/three.module.js": "sha384-61S/Nu32S3E5+n+KpCOTb2eRYps6fVKm+9Gz1QBvSePFthb46f063Aa/qe/lykFZ",
+            "https://unpkg.com/three@0.160.0/examples/jsm/controls/OrbitControls.js": "sha384-qlO/ZugKPxAQUAvTlQoo0QECzxJIJySZmCF/DHdb2Xn/hHndFwX/vfUAC9Hbk6LP"
         }
     }
     </script>
@@ -39,7 +43,7 @@
     <!-- Top navigation -->
     <header class="glass-bar top-0 z-40">
         <div class="mx-auto flex h-16 max-w-6xl items-center justify-between px-5 sm:px-8">
-            <button type="button" onclick="app.switchView('landing')" aria-label="Cognify home" class="flex min-h-11 items-center gap-3 text-left">
+            <button type="button" data-action="home" aria-label="Cognify home" class="flex min-h-11 items-center gap-3 text-left">
                 <span class="text-base uppercase tracking-[0.18em] text-ink">Cognify</span>
                 <span class="pill pill-accent">NOAH AI</span>
             </button>
@@ -97,8 +101,8 @@
                     </div>
 
                     <div class="flex items-center gap-2">
-                        <button type="button" onclick="app.openAuthModal('student')" class="btn btn-outline btn-sm">Switch profile</button>
-                        <button type="button" onclick="app.handleLogout()" class="btn btn-outline btn-sm">Log out</button>
+                        <button type="button" data-action="switch-profile" class="btn btn-outline btn-sm">Switch profile</button>
+                        <button type="button" data-action="logout" class="btn btn-outline btn-sm">Log out</button>
                     </div>
                 </header>
 
@@ -155,8 +159,8 @@
                 </div>
 
                 <div class="mt-10 flex flex-wrap items-center gap-3">
-                    <button type="button" onclick="app.switchView('student-kiosk'); document.getElementById('examResultStep').classList.add('hidden'); document.getElementById('studentDetailStep').classList.remove('hidden');" class="btn btn-outline">Back to portal</button>
-                    <button type="button" onclick="window.print()" class="btn btn-primary">Print report</button>
+                    <button type="button" data-action="back-to-portal" class="btn btn-outline">Back to portal</button>
+                    <button type="button" data-action="print" class="btn btn-primary">Print report</button>
                 </div>
             </div>
 
@@ -171,7 +175,7 @@
                 </div>
                 <div class="flex items-center gap-2">
                     <button type="button" id="adminDashboardToggle" aria-pressed="false" class="btn btn-outline btn-sm">Student dashboard</button>
-                    <button type="button" onclick="app.handleLogout()" class="btn btn-outline btn-sm">Log out</button>
+                    <button type="button" data-action="logout" class="btn btn-outline btn-sm">Log out</button>
                 </div>
             </header>
 
@@ -479,6 +483,11 @@
                         </select>
                     </div>
                 </div>
+                <!-- Shown only when the server requires a class code (auth.js asks /api/auth/config). -->
+                <div id="signupCodeField" class="hidden">
+                    <label for="signupCode" class="eyebrow mb-2 block">Class code</label>
+                    <input type="text" id="signupCode" autocomplete="off" maxlength="100" placeholder="From your teacher" class="field">
+                </div>
 
                 <button type="submit" class="btn btn-primary mt-2 w-full">Create Account &amp; Enter Portal</button>
                 <button type="button" id="showStudentLoginBtn" class="mx-auto flex min-h-11 items-center text-xs text-muted transition hover:text-ink">Already have an account? Log in</button>
@@ -534,7 +543,7 @@
                     </select>
                 </div>
 
-                <button type="button" onclick="app.switchView('student-kiosk'); document.getElementById('widgetCloseBtn').click();" class="btn btn-primary w-full">Start voice exam</button>
+                <button type="button" data-action="start-voice-exam" class="btn btn-primary w-full">Start voice exam</button>
             </div>
         </div>
     </div>

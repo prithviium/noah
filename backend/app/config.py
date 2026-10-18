@@ -28,6 +28,11 @@ class Settings(BaseSettings):
     # their IP and sidestep per-IP limits.
     trusted_proxy_hops: int = 0
 
+    # Optional class code. When set, signing up requires it, so only students
+    # whose teacher handed out the code can create accounts. Leave empty to keep
+    # signup open.
+    student_signup_code: str = ""
+
     # Optional: if unset, grading silently falls back to the keyword-based
     # grader instead of failing the app at startup.
     gemini_api_key: str = ""

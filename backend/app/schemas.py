@@ -3,6 +3,11 @@ from pydantic import BaseModel, EmailStr, Field, field_validator
 
 # ---- Auth ----
 
+# The classes the signup form offers. A class decides which papers a student
+# can sit, so it must be one of these rather than free text.
+CLASSES = [f"Class {n}" for n in range(1, 13)]
+
+
 def _lower(email: str) -> str:
     # EmailStr only normalises the domain; "A@x.com" and "a@x.com" must be one account.
     return email.strip().lower()
@@ -16,8 +21,17 @@ class StudentSignupRequest(BaseModel):
     student_name: str = Field(min_length=1, max_length=100)
     student_id: str = Field(min_length=1, max_length=40)
     grade_level: str = Field(min_length=1, max_length=40)
+    signup_code: str = Field(default="", max_length=100)
 
     _email = field_validator("email", mode="after")(lambda cls, v: _lower(v))
+
+    @field_validator("grade_level")
+    @classmethod
+    def _known_class(cls, v: str) -> str:
+        v = v.strip()
+        if v not in CLASSES:
+            raise ValueError("Choose a class from the list")
+        return v
 
     @field_validator("password")
     @classmethod
@@ -53,6 +67,10 @@ class UserOut(BaseModel):
     studentId: str | None = None
     gradeLevel: str | None = None
     adminName: str | None = None
+
+
+class AuthConfig(BaseModel):
+    signupCodeRequired: bool
 
 
 class TokenResponse(BaseModel):

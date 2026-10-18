@@ -21,6 +21,7 @@ class AppController {
         // before binding events or rendering anything auth-dependent.
         await window.authManager.ready;
 
+        this.bindActionButtons();
         this.bindNavigationEvents();
         this.bindMobileNavToggle();
         this.bindAuthEvents();
@@ -182,6 +183,31 @@ class AppController {
         }
     }
 
+    // The page has no inline onclick attributes (the CSP forbids them): buttons
+    // carry data-action and are handled here.
+    bindActionButtons() {
+        const actions = {
+            'home': () => this.switchView('landing'),
+            'switch-profile': () => this.openAuthModal('student'),
+            'logout': () => this.handleLogout(),
+            'print': () => window.print(),
+            'back-to-portal': () => {
+                this.switchView('student-kiosk');
+                document.getElementById('examResultStep').classList.add('hidden');
+                document.getElementById('studentDetailStep').classList.remove('hidden');
+            },
+            'start-voice-exam': () => {
+                this.switchView('student-kiosk');
+                document.getElementById('widgetCloseBtn').click();
+            },
+        };
+        document.addEventListener('click', (e) => {
+            const el = e.target.closest && e.target.closest('[data-action]');
+            const run = el && actions[el.dataset.action];
+            if (run) run();
+        });
+    }
+
     bindNavigationEvents() {
         document.getElementById('adminDashboardToggle')?.addEventListener('click', () => this.toggleAdminStudentPage());
         document.getElementById('studentDashboardToggle')?.addEventListener('click', () => this.toggleStudentDashboard());
@@ -309,6 +335,11 @@ class AppController {
         }
 
         if (studentSignupForm) {
+            // Only deployments that set STUDENT_SIGNUP_CODE show the field.
+            window.authManager.signupCodeRequired().then(required => {
+                document.getElementById('signupCodeField').classList.toggle('hidden', !required);
+                document.getElementById('signupCode').required = required;
+            });
             studentSignupForm.addEventListener('submit', async (e) => {
                 e.preventDefault();
                 const name = document.getElementById('signupStudentName').value.trim();
@@ -316,8 +347,9 @@ class AppController {
                 const password = document.getElementById('signupStudentPassword').value;
                 const id = document.getElementById('signupStudentId').value.trim();
                 const grade = document.getElementById('signupStudentGrade').value;
+                const code = document.getElementById('signupCode').value.trim();
                 try {
-                    await window.authManager.signupStudent(email, password, name, id, grade);
+                    await window.authManager.signupStudent(email, password, name, id, grade, code);
                     this.updateUserAuthHeaderUI();
                     this.playCinematicLoginTransition('student-kiosk');
                 } catch (err) {
@@ -1592,7 +1624,7 @@ class AppController {
 
     async ensureJsPdf() {
         if (window.jspdf) return;
-        await window.documentParser.loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+        await window.documentParser.loadScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js', 'sha384-JcnsjUPPylna1s1fvi1u12X5qjY5OL56iySh75FdtrwhO/SWXgMjoVqcKyIIWOLk');
     }
 
     async downloadStudentReport(student, className, attempts) {

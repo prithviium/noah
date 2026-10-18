@@ -14,7 +14,12 @@ def gen_id() -> str:
 class User(Base):
     __tablename__ = "users"
     # Emails are stored lowercase; this also catches rows created before that.
-    __table_args__ = (Index("uq_users_email_lower", func.lower(Column("email")), unique=True),)
+    # A student ID is unique within a class, so nobody can register under
+    # someone else's ID and be mistaken for them in the admin views.
+    __table_args__ = (
+        Index("uq_users_email_lower", func.lower(Column("email")), unique=True),
+        Index("uq_users_class_student_id", Column("grade_level"), func.lower(Column("student_id")), unique=True),
+    )
 
     id = Column(String, primary_key=True, default=gen_id)
     email = Column(String, unique=True, index=True, nullable=False)
