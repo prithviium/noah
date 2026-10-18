@@ -47,6 +47,12 @@ class AppController {
         ));
     }
 
+    // Results carry an ISO UTC timestamp; show it in the viewer's own time zone.
+    when(iso) {
+        const d = new Date(iso);
+        return isNaN(d) ? String(iso ?? '') : d.toLocaleString(undefined, { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
+    }
+
     // Staggered spring cascade for everything marked [data-reveal] inside
     // `root`. Transform/opacity only; skipped entirely under reduced motion
     // or when Motion failed to load, so content is never left hidden.
@@ -783,7 +789,7 @@ class AppController {
                 <div class="mt-3 overflow-x-auto">
                     <table class="w-full text-sm">
                         <thead><tr class="eyebrow text-left"><th class="py-2 pr-4">Paper</th><th class="py-2 pr-4">Date</th><th class="py-2 pr-4">Right / Part / Wrong</th><th class="py-2 text-right">Score</th></tr></thead>
-                        <tbody>${results.map(r => `<tr class="rule-row"><td class="py-2 pr-4">${this.esc(r.testTitle)}</td><td class="num py-2 pr-4 text-muted">${this.esc(r.date)}</td><td class="num py-2 pr-4 text-muted">${this.esc(r.correctCount)} / ${this.esc(r.partialCount)} / ${this.esc(r.wrongCount)}</td><td class="py-2 text-right">${chip(Number(r.score) || 0)}</td></tr>`).join('')}</tbody>
+                        <tbody>${results.map(r => `<tr class="rule-row"><td class="py-2 pr-4">${this.esc(r.testTitle)}</td><td class="num py-2 pr-4 text-muted">${this.esc(this.when(r.date))}</td><td class="num py-2 pr-4 text-muted">${this.esc(r.correctCount)} / ${this.esc(r.partialCount)} / ${this.esc(r.wrongCount)}</td><td class="py-2 text-right">${chip(Number(r.score) || 0)}</td></tr>`).join('')}</tbody>
                     </table>
                 </div>
             </details>`;
@@ -802,7 +808,7 @@ class AppController {
                     <div data-reveal class="rule-row flex items-start justify-between gap-4 py-4">
                         <div class="min-w-0">
                             <p>${this.esc(r.testTitle)}</p>
-                            <p class="num mt-0.5 text-xs text-muted">${this.esc(r.date)}</p>
+                            <p class="num mt-0.5 text-xs text-muted">${this.esc(this.when(r.date))}</p>
                         </div>
                         <div class="shrink-0 text-right">
                             <p class="num text-xl ${r.score >= 60 ? 'text-ok' : 'text-muted'}">${this.esc(r.score)}%</p>
@@ -1412,7 +1418,7 @@ class AppController {
                     <tr class="border-b border-line transition hover:bg-sunken">
                         <td data-label="Student" class="whitespace-nowrap py-4 pr-4"><div>${this.esc(r.studentName)}<span class="block text-xs text-muted">${this.esc(r.studentId)} · ${this.esc(r.gradeLevel)}</span></div></td>
                         <td data-label="Test" class="py-4 pr-4">${this.esc(r.testTitle)}</td>
-                        <td data-label="Date" class="num whitespace-nowrap py-4 pr-4 text-muted">${this.esc(r.date)}</td>
+                        <td data-label="Date" class="num whitespace-nowrap py-4 pr-4 text-muted">${this.esc(this.when(r.date))}</td>
                         <td data-label="Score" class="num py-4 pr-4 ${r.score >= 80 ? 'text-ok' : r.score >= 60 ? 'text-ink' : 'text-muted'}">${this.esc(r.score)}%</td>
                         <td data-label="Status" class="py-4 pr-4"><span class="pill ${r.status === 'Pass' ? 'pill-ok' : 'pill-bad'}">${this.esc(r.status)}</span></td>
                         <td data-label="Struggling topics" class="py-4 pr-4 text-xs text-muted">${this.esc(r.strugglingTopics.join(', ') || 'None')}</td>

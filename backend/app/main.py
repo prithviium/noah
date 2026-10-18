@@ -1,31 +1,14 @@
-import logging
 import os
 from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import text
 
 from app.database import Base, engine
 from app.routers import attempts, auth, papers, results, retakes
 
 Base.metadata.create_all(bind=engine)
-
-# create_all never alters a table that already exists, so databases created
-# before these constraints existed get the unique indexes added here. Safe to
-# run on every start; if old rows already break a rule the index is skipped and
-# a warning says so (the signup checks still apply in code).
-_log = logging.getLogger("noah.startup")
-for _stmt in (
-    "CREATE UNIQUE INDEX IF NOT EXISTS uq_users_email_lower ON users (lower(email))",
-    "CREATE UNIQUE INDEX IF NOT EXISTS uq_users_class_student_id ON users (grade_level, lower(student_id))",
-):
-    try:
-        with engine.begin() as _conn:
-            _conn.execute(text(_stmt))
-    except Exception as _err:
-        _log.warning("Could not apply %r (duplicate rows?): %s", _stmt, _err.__class__.__name__)
 
 # The interactive docs and schema are for development; keep them off a public
 # deployment (set ENABLE_DOCS=1 locally to get them back).
@@ -51,13 +34,13 @@ app.include_router(retakes.router)
 SECURITY_HEADERS = {
     "Content-Security-Policy": (
         "default-src 'self'; "
-        "script-src 'self' 'sha256-XjDanZfcHMNHsWt8t/2t2L66q2lXdhcWukbragB2998=' 'wasm-unsafe-eval' https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com; "
+        "script-src 'self' 'sha256-XjDanZfcHMNHsWt8t/2t2L66q2lXdhcWukbragB2998=' 'wasm-unsafe-eval' https://cdn.jsdelivr.net/npm/motion@13.1.1/dist/motion.js https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/ https://cdn.jsdelivr.net/npm/tesseract.js@v5.1.1/dist/ https://cdn.jsdelivr.net/npm/tesseract.js-core@5.1.1/ https://cdn.jsdelivr.net/npm/tesseract.js-core@v5.1.1/ https://unpkg.com/three@0.160.0/build/three.module.js https://unpkg.com/three@0.160.0/examples/jsm/controls/OrbitControls.js https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/ https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/; "
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
         "font-src 'self' https://fonts.gstatic.com; "
         "img-src 'self' data: blob:; "
         "media-src 'self' blob:; "
         "connect-src 'self' https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com https://tessdata.projectnaptha.com; "
-        "worker-src 'self' blob: https://cdnjs.cloudflare.com https://cdn.jsdelivr.net; "
+        "worker-src 'self' blob: https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/ https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/ https://cdn.jsdelivr.net/npm/tesseract.js@v5.1.1/; "
         "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
     ),
     "X-Frame-Options": "DENY",

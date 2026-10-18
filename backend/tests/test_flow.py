@@ -1,0 +1,79 @@
+import json
+from pathlib import Path
+
+from fastapi.testclient import TestClient
+
+from app.grading import evaluate_answer
+from app.main import SECURITY_HEADERS, app
+
+client = TestClient(app)
+ADMIN = {"Authorization": "Bearer " + client.post("/api/auth/admin-login", json={"passkey": "a" * 20}).json()["token"]}
+
+
+def student(n):
+    r = client.post("/api/auth/signup", json=dict(
+        email=f"s{n}@x.com", password="password1", student_name=f"S{n}", student_id=str(n), grade_level="Class 5"))
+    assert r.status_code == 200, r.text
+    return {"Authorization": "Bearer " + r.json()["token"]}
+
+
+def paper(n_questions=2):
+    qs = [dict(text=f"q{i}", keywords=["cell"]) for i in range(n_questions)]
+    r = client.post("/api/papers", headers=ADMIN, json=dict(title="P", gradeLevel="All Grades", questions=qs))
+    return r.json()["id"]
+
+
+def grade(h, attempt, i, text="a cell is the unit of life"):
+    return client.post(f"/api/attempts/{attempt}/questions/{i}/grade", headers=h, json={"transcript": text})
+
+
+def test_exam_flow_locks_after_finish_and_finish_is_idempotent():
+    h, pid = student(1), paper()
+    a = client.post("/api/attempts", headers=h, json={"paperId": pid}).json()["attemptId"]
+    assert grade(h, a, 0).status_code == 200
+    assert grade(h, a, 0).status_code == 409  # one grade per question
+    assert client.post(f"/api/attempts/{a}/finish", headers=h).status_code == 400  # question 1 unanswered
+    assert grade(h, a, 1).status_code == 200
+    first = client.post(f"/api/attempts/{a}/finish", headers=h).json()
+    assert client.post(f"/api/attempts/{a}/finish", headers=h).json()["id"] == first["id"]
+    assert len(client.get("/api/results/mine", headers=h).json()) == 1
+    assert client.post("/api/attempts", headers=h, json={"paperId": pid}).status_code == 403
+    assert first["date"].endswith("Z")
+
+
+def test_unfinished_attempt_is_resumed_not_locked():
+    h, pid = student(2), paper()
+    a = client.post("/api/attempts", headers=h, json={"paperId": pid}).json()
+    assert client.post("/api/attempts", headers=h, json={"paperId": pid}).json() == a
+
+
+def test_deleting_a_paper_drops_in_progress_attempts():
+    h, pid = student(3), paper()
+    a = client.post("/api/attempts", headers=h, json={"paperId": pid}).json()["attemptId"]
+    assert client.delete(f"/api/papers/{pid}", headers=ADMIN).status_code == 204
+    assert grade(h, a, 0).status_code == 404
+
+
+def test_student_cannot_use_admin_routes():
+    h = student(4)
+    assert client.get("/api/results", headers=h).status_code == 403
+    assert client.post("/api/papers", headers=h, json={}).status_code == 403
+    assert client.get("/api/results").status_code == 401
+
+
+def test_students_never_get_the_rubric():
+    h, pid = student(5), paper()
+    q = client.get(f"/api/papers/{pid}", headers=h).json()["questions"][0]
+    assert "keywords" not in q and "acceptedAnswers" not in q
+
+
+def test_keywords_match_whole_words_only():
+    q = {"keywords": ["ant", "e.g."], "points": 10}
+    assert evaluate_answer(q, "this is an important question")["matchedKeywords"] == []
+    assert evaluate_answer(q, "the ant colony works e.g. together")["matchedKeywords"] == ["ant", "e.g."]
+
+
+def test_vercel_json_csp_matches_the_app():
+    cfg = json.loads((Path(__file__).resolve().parents[2] / "vercel.json").read_text())
+    csp = next(h["value"] for h in cfg["headers"][0]["headers"] if h["key"] == "Content-Security-Policy")
+    assert csp == SECURITY_HEADERS["Content-Security-Policy"]

@@ -94,3 +94,11 @@ Voice answers need a Chromium-based browser (Chrome, Edge). Other browsers can s
 ## Deploying
 
 The repo is set up for Vercel: static files are served by the platform and `api/index.py` runs the backend. Set `JWT_SECRET`, `ADMIN_PASSKEY`, `DATABASE_URL` (Postgres) and optionally `GEMINI_API_KEY` as environment variables.
+Set `STUDENT_SIGNUP_CODE` too: without it anyone can sign up as any class and read that class's papers. A database created before the unique indexes existed needs `backend/venv/bin/python backend/scripts/apply_indexes.py` run once.
+
+## Tests
+
+```bash
+backend/venv/bin/pip install -r backend/requirements-dev.txt
+cd backend && venv/bin/python -m pytest
+```

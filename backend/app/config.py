@@ -60,6 +60,8 @@ class Settings(BaseSettings):
                 log.warning("%s is only %d characters; use at least %d random characters", name, len(value), advised)
         if not self.gemini_api_key:
             log.warning("GEMINI_API_KEY is not set: every answer is graded by the keyword grader")
+        if not self.student_signup_code:
+            log.warning("STUDENT_SIGNUP_CODE is not set: anyone can sign up as any class and read that class's papers")
         return self
 
     class Config:

@@ -21,7 +21,8 @@ def to_out(r: Result) -> ResultOut:
         gradeLevel=r.grade_level,
         subjectId=r.subject_id,
         testTitle=r.test_title,
-        date=r.date,
+        # ISO UTC, so each browser shows it in the viewer's own time zone.
+        date=r.created_at.strftime("%Y-%m-%dT%H:%M:%SZ"),
         score=r.score,
         maxScore=r.max_score,
         correctCount=r.correct_count,
@@ -35,7 +36,8 @@ def to_out(r: Result) -> ResultOut:
 
 @router.get("", response_model=list[ResultOut])
 def list_all_results(db: Session = Depends(get_db), _: Principal = Depends(require_admin)):
-    results = db.query(Result).order_by(Result.created_at.desc()).all()
+    # shortcut: newest 2000 only, upgrade to paging by class when a school outgrows it
+    results = db.query(Result).order_by(Result.created_at.desc()).limit(2000).all()
     return [to_out(r) for r in results]
 
 

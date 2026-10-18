@@ -57,7 +57,7 @@
         };
 
         const results = [...student.results];
-        const dateOf = (r) => String(r.date || '').split(' ')[0];
+        const dateOf = (r) => new Date(r.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
         const today = new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
 
         // ---------- Masthead ----------
