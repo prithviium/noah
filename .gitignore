@@ -32,3 +32,5 @@ node_modules/
 .freebuff/
 .impeccable/review/
 *.log
+.vercel
+.env*
