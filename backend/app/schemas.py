@@ -1,23 +1,49 @@
-from pydantic import BaseModel, EmailStr, Field
+from pydantic import BaseModel, EmailStr, Field, field_validator
 
 
 # ---- Auth ----
 
+def _lower(email: str) -> str:
+    # EmailStr only normalises the domain; "A@x.com" and "a@x.com" must be one account.
+    return email.strip().lower()
+
+
 class StudentSignupRequest(BaseModel):
     email: EmailStr
-    password: str
-    student_name: str
-    student_id: str
-    grade_level: str
+    # bcrypt only reads the first 72 bytes, so longer passwords are rejected
+    # rather than silently truncated.
+    password: str = Field(min_length=8, max_length=72)
+    student_name: str = Field(min_length=1, max_length=100)
+    student_id: str = Field(min_length=1, max_length=40)
+    grade_level: str = Field(min_length=1, max_length=40)
+
+    _email = field_validator("email", mode="after")(lambda cls, v: _lower(v))
+
+    @field_validator("password")
+    @classmethod
+    def _password_bytes(cls, v: str) -> str:
+        if len(v.encode()) > 72:
+            raise ValueError("Password is too long")
+        return v
+
+    @field_validator("student_name", "student_id", "grade_level")
+    @classmethod
+    def _strip(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("This field cannot be blank")
+        return v
 
 
 class LoginRequest(BaseModel):
     email: EmailStr
-    password: str
+    password: str = Field(max_length=200)
+
+    _email = field_validator("email", mode="after")(lambda cls, v: _lower(v))
 
 
 class AdminLoginRequest(BaseModel):
-    passkey: str
+    passkey: str = Field(max_length=200)
 
 
 class UserOut(BaseModel):
@@ -37,11 +63,18 @@ class TokenResponse(BaseModel):
 # ---- Papers ----
 
 class QuestionIn(BaseModel):
-    text: str
-    points: int = 10
-    keywords: list[str] = []
-    acceptedAnswers: list[str] = []
-    topicTag: str = "General Knowledge"
+    text: str = Field(max_length=4000)
+    points: int = Field(default=10, ge=1, le=100)
+    keywords: list[str] = Field(default=[], max_length=50)
+    acceptedAnswers: list[str] = Field(default=[], max_length=20)
+    topicTag: str = Field(default="General Knowledge", max_length=100)
+
+    @field_validator("keywords", "acceptedAnswers")
+    @classmethod
+    def _short_items(cls, v: list[str]) -> list[str]:
+        if any(len(x) > 4000 for x in v):
+            raise ValueError("An entry is too long")
+        return v
 
 
 class GradeResult(BaseModel):
@@ -50,19 +83,19 @@ class GradeResult(BaseModel):
     maxScore: int
     confidence: float
     feedback: str
-    matchedKeywords: list[str]
-    missingKeywords: list[str]
+    # The matched/missing keyword lists are the answer key, so they stay on the
+    # server (grading.py still computes them) and are not part of this response.
     topicTag: str
 
 
 class PaperCreate(BaseModel):
-    id: str | None = None
-    subjectId: str | None = None
-    title: str
-    gradeLevel: str
+    id: str | None = Field(default=None, max_length=64)
+    subjectId: str | None = Field(default=None, max_length=64)
+    title: str = Field(min_length=1, max_length=200)
+    gradeLevel: str = Field(min_length=1, max_length=40)
     active: bool = True
-    durationMinutes: int = 10
-    questions: list[QuestionIn]
+    durationMinutes: int = Field(default=10, ge=1, le=600)
+    questions: list[QuestionIn] = Field(max_length=200)
 
 
 class PaperOut(BaseModel):

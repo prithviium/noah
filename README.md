@@ -74,7 +74,11 @@ PRODUCT.md, DESIGN.md   product context and the design system
 
 ## Security notes
 
-- Answer keys (keywords and accepted answers) are never sent to student browsers.
+- Answer keys (keywords and accepted answers) are never sent to student browsers, and grading feedback never names concepts a student missed.
+- Only `index.html`, `tailwind.css` and `js/` are served as static files; `.env`, the database and source are not reachable over HTTP. `/docs` is off unless `ENABLE_DOCS=1`.
+- Responses carry a CSP, `X-Frame-Options`, HSTS and `nosniff` (`main.py`, and `vercel.json` for Vercel's static files). CDN scripts use Subresource Integrity.
+- Student passwords must be 8-72 characters; emails are case-insensitive. Admin sessions last 8 hours and end when `ADMIN_PASSKEY` changes.
+- The LLM grader receives the student's answer as untrusted JSON data, and the score is fixed by its verdict.
 - Passwords are hashed with bcrypt; sessions are signed JWTs kept in `sessionStorage`, so closing the tab logs out.
 - Login, signup, admin login, starting an exam and grading are rate limited, with the counters stored in the database so they hold on serverless hosting. Set `TRUSTED_PROXY_HOPS` if you deploy behind reverse proxies other than Vercel.
 - The admin passkey is one shared secret, not per-person accounts.

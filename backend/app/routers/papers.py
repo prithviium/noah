@@ -1,9 +1,10 @@
+from sqlalchemy.exc import IntegrityError
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.deps import get_current_principal, require_admin, Principal
-from app.models import TestPaper
+from app.models import TestPaper, User
 from app.schemas import PaperCreate, PaperOut
 
 router = APIRouter(prefix="/api/papers", tags=["papers"])
@@ -31,6 +32,14 @@ def _to_out(p: TestPaper, *, include_rubric: bool) -> PaperOut:
     )
 
 
+def _student_can_see(paper: TestPaper, user: User) -> bool:
+    """Active papers for the student's own class (or open to all classes). The
+    class comes from their account, never from a request parameter."""
+    return bool(paper.active) and (
+        paper.grade_level == "All Grades" or paper.grade_level.lower() == user.grade_level.lower()
+    )
+
+
 @router.get("", response_model=list[PaperOut])
 def list_papers(
     grade_level: str | None = Query(None),
@@ -42,14 +51,9 @@ def list_papers(
     if is_admin:
         papers = query.order_by(TestPaper.created_at.desc()).all()
     else:
-        query = query.filter(TestPaper.active.is_(True))
-        if grade_level:
-            papers = [
-                p for p in query.all()
-                if p.grade_level.lower() == grade_level.lower() or p.grade_level == "All Grades"
-            ]
-        else:
-            papers = query.all()
+        # grade_level is accepted for compatibility but ignored: a student only
+        # ever sees papers for the class on their own account.
+        papers = [p for p in query.filter(TestPaper.active.is_(True)).all() if _student_can_see(p, principal.user)]
     return [_to_out(p, include_rubric=is_admin) for p in papers]
 
 
@@ -58,7 +62,10 @@ def get_paper(paper_id: str, db: Session = Depends(get_db), principal: Principal
     paper = db.get(TestPaper, paper_id)
     if not paper:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Paper not found")
-    return _to_out(paper, include_rubric=principal.role == "admin")
+    is_admin = principal.role == "admin"
+    if not is_admin and not _student_can_see(paper, principal.user):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Paper not found")
+    return _to_out(paper, include_rubric=is_admin)
 
 
 @router.post("", response_model=PaperOut)
@@ -73,7 +80,11 @@ def create_paper(payload: PaperCreate, db: Session = Depends(get_db), _: Princip
         questions=[q.model_dump() for q in payload.questions],
     )
     db.add(paper)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(status.HTTP_409_CONFLICT, "A paper with this id already exists")
     db.refresh(paper)
     return _to_out(paper, include_rubric=True)
 

@@ -1,3 +1,4 @@
+import hmac
 from dataclasses import dataclass
 
 from fastapi import Depends, HTTPException, status
@@ -6,7 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import User
-from app.security import decode_access_token
+from app.security import decode_access_token, passkey_fingerprint
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -28,6 +29,8 @@ def get_current_principal(
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired session")
 
     if payload.get("role") == "admin":
+        if not hmac.compare_digest(str(payload.get("pk", "")), passkey_fingerprint()):
+            raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired session")
         return Principal(role="admin")
 
     user = db.get(User, payload.get("sub"))

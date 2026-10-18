@@ -18,7 +18,7 @@
     <!-- PDF.js / Tesseract OCR are admin-upload-only tools — loaded lazily by
          document_parser.js on first upload instead of here. -->
     <!-- Motion (animation library) — exposes window.Motion for use in classic scripts -->
-    <script src="https://cdn.jsdelivr.net/npm/motion@13.1.1/dist/motion.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/motion@13.1.1/dist/motion.js" integrity="sha384-H2nNDydHmZprp4CMCumnXEUZpWPr9ifgL1W1PkhJj8awdAZ3QfvsGho12tqLeeBI" crossorigin="anonymous"></script>
 
     <!-- Three.js import map for the NOAH particle core -->
     <script type="importmap">
@@ -454,7 +454,7 @@
                 </div>
                 <div>
                     <label for="signupStudentPassword" class="eyebrow mb-2 block">Password</label>
-                    <input type="password" id="signupStudentPassword" name="password" autocomplete="new-password" required minlength="6" placeholder="At least 6 characters" class="field">
+                    <input type="password" id="signupStudentPassword" name="password" autocomplete="new-password" required minlength="8" maxlength="72" placeholder="At least 8 characters" class="field">
                 </div>
                 <div class="grid gap-5 sm:grid-cols-2">
                     <div class="min-w-0">

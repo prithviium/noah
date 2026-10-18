@@ -9,10 +9,14 @@ class DocumentParser {
         this._tesseractPromise = null;
     }
 
-    loadScript(src) {
+    loadScript(src, integrity) {
         return new Promise((resolve, reject) => {
             const script = document.createElement('script');
             script.src = src;
+            // Subresource Integrity: the browser refuses the file if the CDN
+            // ever serves anything other than the exact build hashed here.
+            script.integrity = integrity;
+            script.crossOrigin = 'anonymous';
             script.onload = resolve;
             script.onerror = () => reject(new Error(`Failed to load ${src}`));
             document.head.appendChild(script);
@@ -27,7 +31,7 @@ class DocumentParser {
     ensurePdfJs() {
         if (window.pdfjsLib) return Promise.resolve();
         if (!this._pdfJsPromise) {
-            this._pdfJsPromise = this.loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js').then(() => {
+            this._pdfJsPromise = this.loadScript('https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js', 'sha384-/1qUCSGwTur9vjf/z9lmu/eCUYbpOTgSjmpbMQZ1/CtX2v/WcAIKqRv+U1DUCG6e').then(() => {
                 window.pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
             });
         }
@@ -37,7 +41,7 @@ class DocumentParser {
     ensureTesseract() {
         if (window.Tesseract) return Promise.resolve();
         if (!this._tesseractPromise) {
-            this._tesseractPromise = this.loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js');
+            this._tesseractPromise = this.loadScript('https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js', 'sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F');
         }
         return this._tesseractPromise;
     }

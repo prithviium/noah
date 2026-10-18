@@ -12,6 +12,8 @@ class Settings(BaseSettings):
     database_url: str = f"sqlite:///{BACKEND_DIR / 'noah.db'}"
     jwt_algorithm: str = "HS256"
     jwt_expire_minutes: int = 60 * 24 * 7
+    # The admin passkey is a shared secret with full access, so its sessions are short.
+    admin_expire_minutes: int = 60 * 8
 
     # No defaults for secrets — these must come from backend/.env (gitignored).
     # Missing either one fails the app at startup instead of silently running

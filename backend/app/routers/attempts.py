@@ -1,3 +1,4 @@
+import threading
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, status
@@ -15,6 +16,8 @@ from app.schemas import AttemptGradeRequest, AttemptOut, AttemptStart, AttemptSt
 router = APIRouter(prefix="/api/attempts", tags=["attempts"])
 
 PASS_MARK = 60
+
+_start_lock = threading.Lock()
 
 # Per student. Grading calls the (paid) LLM, so both are capped; the limits
 # sit well above real use — an exam grades each question once, and
@@ -50,32 +53,38 @@ def start_attempt(payload: AttemptStart, db: Session = Depends(get_db), student:
     if not paper.questions:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "This paper has no questions")
 
-    # One sitting per paper. A second one needs an admin's approval, which is
-    # used up by starting it.
-    already = db.query(ExamAttempt).filter(
-        ExamAttempt.student_user_id == student.id, ExamAttempt.paper_id == paper.id
-    ).first()
-    if already is not None:
-        approval = db.query(RetakeApproval).filter(
-            RetakeApproval.student_user_id == student.id, RetakeApproval.paper_id == paper.id
+    # Check-then-insert must not interleave, or two simultaneous requests both
+    # see "no attempt yet" and both create one. The process lock covers a single
+    # server (and SQLite); the row lock on the student covers several instances
+    # on Postgres. Both are released by the commit/rollback below.
+    with _start_lock:
+        db.query(User).filter(User.id == student.id).with_for_update().one()
+        # One sitting per paper. A second one needs an admin's approval, which is
+        # used up by starting it.
+        already = db.query(ExamAttempt).filter(
+            ExamAttempt.student_user_id == student.id, ExamAttempt.paper_id == paper.id
         ).first()
-        if approval is None:
-            raise HTTPException(
-                status.HTTP_403_FORBIDDEN,
-                "You have already attempted this paper. Ask your teacher to approve another attempt.",
-            )
-        db.delete(approval)
+        if already is not None:
+            approval = db.query(RetakeApproval).filter(
+                RetakeApproval.student_user_id == student.id, RetakeApproval.paper_id == paper.id
+            ).first()
+            if approval is None:
+                raise HTTPException(
+                    status.HTTP_403_FORBIDDEN,
+                    "You have already attempted this paper. Ask your teacher to approve another attempt.",
+                )
+            db.delete(approval)
 
-    attempt = ExamAttempt(
-        student_user_id=student.id,
-        paper_id=paper.id,
-        paper_title=paper.title,
-        subject_id=paper.subject_id,
-        question_count=len(paper.questions),
-    )
-    db.add(attempt)
-    db.commit()
-    db.refresh(attempt)
+        attempt = ExamAttempt(
+            student_user_id=student.id,
+            paper_id=paper.id,
+            paper_title=paper.title,
+            subject_id=paper.subject_id,
+            question_count=len(paper.questions),
+        )
+        db.add(attempt)
+        db.commit()
+        db.refresh(attempt)
     return AttemptOut(attemptId=attempt.id, questionCount=attempt.question_count)
 
 

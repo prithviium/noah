@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, JSON, String, UniqueConstraint
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Index, Integer, JSON, String, UniqueConstraint, func
 from sqlalchemy.orm import relationship
 
 from app.database import Base
@@ -13,6 +13,8 @@ def gen_id() -> str:
 
 class User(Base):
     __tablename__ = "users"
+    # Emails are stored lowercase; this also catches rows created before that.
+    __table_args__ = (Index("uq_users_email_lower", func.lower(Column("email")), unique=True),)
 
     id = Column(String, primary_key=True, default=gen_id)
     email = Column(String, unique=True, index=True, nullable=False)

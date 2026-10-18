@@ -39,7 +39,10 @@ class DataStore {
             let message = res.statusText;
             try {
                 const data = await res.json();
-                message = data.detail || message;
+                // Validation errors (422) come back as a list of {msg, loc}.
+                message = Array.isArray(data.detail)
+                    ? data.detail.map(d => String(d.msg || '').replace(/^Value error, /, '')).filter(Boolean).join('. ') || message
+                    : data.detail || message;
             } catch (e) {
                 // response wasn't JSON — keep the status text
             }
