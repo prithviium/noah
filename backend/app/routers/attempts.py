@@ -6,6 +6,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app import ratelimit
+from app.config import settings
 from app.database import get_db
 from app.deps import require_student
 from app.grading import evaluate_answer, evaluate_answer_llm
@@ -24,6 +25,12 @@ _start_lock = threading.Lock()
 # submitting early grades the unanswered ones in one burst.
 START_ATTEMPT_LIMIT = (20, 60 * 60)
 GRADE_LIMIT = (200, 60 * 60)
+
+# Each LLM call parks a worker thread for up to its timeout. Capping how many
+# run at once keeps a busy class from using every thread, so logins and other
+# requests still get served. Over the cap the student is told to wait (the
+# front end already retries a 429 after Retry-After).
+_llm_slots = threading.BoundedSemaphore(16)
 
 
 def _own_attempt(db: Session, attempt_id: str, student: User) -> ExamAttempt:
@@ -108,15 +115,31 @@ def grade_question(
     if paper is None or question_index >= len(paper.questions):
         raise HTTPException(status.HTTP_409_CONFLICT, "This paper is no longer available")
 
-    # Only calls that would actually reach the grader count.
-    ratelimit.hit(db, f"grade:{student.id}", *GRADE_LIMIT)
+    # Copy out everything needed from the ORM objects: ratelimit.hit commits,
+    # which expires them, and the connection should go back to the pool while
+    # the slow LLM call runs instead of being held for its whole duration.
+    question = dict(paper.questions[question_index])
+    attempt_pk = attempt.id
 
-    # The rubric is read server-side from the DB — never trust a client-supplied one.
-    question = paper.questions[question_index]
-    graded = evaluate_answer_llm(question, payload.transcript) or evaluate_answer(question, payload.transcript)
+    using_llm = bool(settings.gemini_api_key)
+    if using_llm and not _llm_slots.acquire(blocking=False):
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "NOAH is busy grading other answers. Try again in a few seconds.",
+            headers={"Retry-After": "5"},
+        )
+    try:
+        # Only calls that would actually reach the grader count.
+        ratelimit.hit(db, f"grade:{student.id}", *GRADE_LIMIT)
+
+        # The rubric is read server-side from the DB — never trust a client-supplied one.
+        graded = evaluate_answer_llm(question, payload.transcript) or evaluate_answer(question, payload.transcript)
+    finally:
+        if using_llm:
+            _llm_slots.release()
 
     db.add(AttemptAnswer(
-        attempt_id=attempt.id,
+        attempt_id=attempt_pk,
         question_index=question_index,
         status=graded["status"],
         score=graded["score"],

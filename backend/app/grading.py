@@ -91,7 +91,7 @@ matchedKeywords/missingKeywords must be drawn only from the rubric keywords."""
             # gemini-3.6-flash is a thinking model with variable response time
             # (observed 4-9s+ even for trivial prompts) — 8s was cutting off
             # real, in-progress responses and silently falling back.
-            timeout=25,
+            timeout=(5, 25),  # (connect, read): a dead host fails fast, a slow thinking model still gets time
         )
         resp.raise_for_status()
         text = resp.json()["candidates"][0]["content"]["parts"][0]["text"]

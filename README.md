@@ -80,6 +80,8 @@ PRODUCT.md, DESIGN.md   product context and the design system
 - Responses carry a CSP (no inline scripts; the import map is allowed by hash, so update the hash in `main.py` and `vercel.json` if you edit it), `X-Frame-Options`, HSTS and `nosniff` (`main.py`, and `vercel.json` for Vercel's static files). CDN scripts use Subresource Integrity.
 - Student passwords must be 8-72 characters; emails are case-insensitive. The class must be one of Class 1-12 and a student ID is unique within its class. Set `STUDENT_SIGNUP_CODE` and give the code to your students to stop anyone else creating accounts.
 - Failed-login limits are counted per email and address together, plus a higher per-email cap, so one person can't lock a student out from a single address. Admin sessions last 8 hours and end when `ADMIN_PASSKEY` changes.
+- `JWT_SECRET` (16+ chars, 32+ advised) and `ADMIN_PASSKEY` (8+ chars) must not be placeholders; shorter-than-advised values log a warning at startup. At most 16 LLM grading calls run at once; extra answers get a 429 and the exam retries them after a few seconds.
+- API responses are sent with `Cache-Control: no-store`. Unique indexes on email and (class, student ID) are applied automatically at startup, with a warning if old duplicate rows block them.
 - The LLM grader receives the student's answer as untrusted JSON data, and the score is fixed by its verdict.
 - Passwords are hashed with bcrypt; sessions are signed JWTs kept in `sessionStorage`, so closing the tab logs out.
 - Login, signup, admin login, starting an exam and grading are rate limited, with the counters stored in the database so they hold on serverless hosting. Set `TRUSTED_PROXY_HOPS` if you deploy behind reverse proxies other than Vercel.

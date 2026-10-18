@@ -1,14 +1,31 @@
+import logging
 import os
 from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from sqlalchemy import text
 
 from app.database import Base, engine
 from app.routers import attempts, auth, papers, results, retakes
 
 Base.metadata.create_all(bind=engine)
+
+# create_all never alters a table that already exists, so databases created
+# before these constraints existed get the unique indexes added here. Safe to
+# run on every start; if old rows already break a rule the index is skipped and
+# a warning says so (the signup checks still apply in code).
+_log = logging.getLogger("noah.startup")
+for _stmt in (
+    "CREATE UNIQUE INDEX IF NOT EXISTS uq_users_email_lower ON users (lower(email))",
+    "CREATE UNIQUE INDEX IF NOT EXISTS uq_users_class_student_id ON users (grade_level, lower(student_id))",
+):
+    try:
+        with engine.begin() as _conn:
+            _conn.execute(text(_stmt))
+    except Exception as _err:
+        _log.warning("Could not apply %r (duplicate rows?): %s", _stmt, _err.__class__.__name__)
 
 # The interactive docs and schema are for development; keep them off a public
 # deployment (set ENABLE_DOCS=1 locally to get them back).
@@ -59,7 +76,11 @@ async def add_headers(request, call_next):
     # StaticFiles sends ETag/Last-Modified but no Cache-Control, so browsers
     # heuristically cache index.html/js and keep serving stale copies after an
     # edit. no-cache makes them revalidate every time (a cheap 304).
-    if not request.url.path.startswith("/api"):
+    if request.url.path.startswith("/api"):
+        # Responses hold student names, scores and tokens: never store them in
+        # a browser or proxy cache.
+        response.headers["Cache-Control"] = "no-store"
+    else:
         response.headers["Cache-Control"] = "no-cache"
     return response
 
@@ -76,11 +97,11 @@ def health():
 ROOT_DIR = Path(__file__).resolve().parent.parent.parent
 if ROOT_DIR.joinpath("index.html").exists():
 
-    @app.get("/", include_in_schema=False)
+    @app.api_route("/", methods=["GET", "HEAD"], include_in_schema=False)
     def index():
         return FileResponse(ROOT_DIR / "index.html")
 
-    @app.get("/tailwind.css", include_in_schema=False)
+    @app.api_route("/tailwind.css", methods=["GET", "HEAD"], include_in_schema=False)
     def stylesheet():
         return FileResponse(ROOT_DIR / "tailwind.css")
 

@@ -1,6 +1,13 @@
+import logging
 from pathlib import Path
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings
+
+log = logging.getLogger("noah.config")
+
+# Values that appear in docs and examples; never acceptable as a real secret.
+_PLACEHOLDERS = {"choose-a-long-random-string", "choose-an-admin-passkey", "changeme", "change-me", "secret", "password", "admin", "test"}
 
 # Anchored to the backend/ directory so both the DB path and the .env file
 # are found correctly regardless of the process's working directory when
@@ -36,6 +43,21 @@ class Settings(BaseSettings):
     # Optional: if unset, grading silently falls back to the keyword-based
     # grader instead of failing the app at startup.
     gemini_api_key: str = ""
+
+    @model_validator(mode="after")
+    def _check_secrets(self):
+        # Placeholders and very short values are refused outright. Anything
+        # shorter than recommended only logs a warning, so tightening this
+        # can't take down a deployment whose existing secrets are merely short.
+        for name, value, floor, advised in (
+            ("JWT_SECRET", self.jwt_secret, 16, 32),
+            ("ADMIN_PASSKEY", self.admin_passkey, 8, 12),
+        ):
+            if value.strip().lower() in _PLACEHOLDERS or len(value) < floor:
+                raise ValueError(f"{name} is a placeholder or too short (minimum {floor} characters)")
+            if len(value) < advised:
+                log.warning("%s is only %d characters; use at least %d random characters", name, len(value), advised)
+        return self
 
     class Config:
         env_file = str(BACKEND_DIR / ".env")
