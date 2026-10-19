@@ -89,3 +89,4 @@ if ROOT_DIR.joinpath("index.html").exists():
         return FileResponse(ROOT_DIR / "tailwind.css")
 
     app.mount("/js", StaticFiles(directory=str(ROOT_DIR / "js")), name="js")
+    app.mount("/fonts", StaticFiles(directory=str(ROOT_DIR / "fonts")), name="fonts")

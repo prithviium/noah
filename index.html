@@ -7,9 +7,7 @@
     <title>NOAH - AI Oral Examiner</title>
 
     <!-- Fonts: preconnected + linked directly so the font fetch never waits on the CSS fetch. -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@300..600&family=Instrument+Serif&family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap">
+    <link rel="preload" href="/fonts/DepartureMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
 
     <!-- Design tokens, base styles and components + Tailwind utilities, built
          locally from tailwind.src.css (`npm run build:css`). -->
@@ -71,7 +69,7 @@
 
             <div id="landingHeroContent" class="flex flex-col items-start gap-7">
 
-                <h1 data-reveal class="text-[clamp(3.5rem,12vw,6rem)] uppercase leading-[0.95] tracking-[-0.02em]">NOAH</h1>
+                <h1 data-reveal class="text-[clamp(3.5rem,12vw,6rem)] uppercase leading-[0.95] tracking-normal">NOAH</h1>
 
                 <p data-reveal class="max-w-[34ch] text-base text-ink-soft">Students answer aloud. NOAH grades what they explain.</p>
 

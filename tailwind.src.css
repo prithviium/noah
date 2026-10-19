@@ -11,9 +11,10 @@
    translucent whites; ink is a deep blue-slate; one azure accent marks what
    is live. Solid tokens stay solid; "surface" and "sunken" are glass fills. */
 @theme static {
-    --font-sans: 'Manrope', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-    --font-serif: 'Instrument Serif', 'Newsreader', 'Playfair Display', Georgia, serif;
-    --font-mono: 'Geist Mono', 'SF Mono', 'JetBrains Mono', ui-monospace, monospace;
+    /* One typeface for everything: Departure Mono (SIL OFL, self-hosted). */
+    --font-sans: 'Departure Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+    --font-serif: 'Departure Mono', ui-monospace, 'SF Mono', Menlo, monospace;
+    --font-mono: 'Departure Mono', ui-monospace, 'SF Mono', Menlo, monospace;
 
     --color-canvas: #F1F1F1;
     --color-surface: rgb(255 255 255 / 0.38);
@@ -33,6 +34,14 @@
     --radius-frame: 1rem;
 
     --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@font-face {
+    font-family: 'Departure Mono';
+    src: url('/fonts/DepartureMono-Regular.woff2') format('woff2');
+    font-weight: 400;
+    font-style: normal;
+    font-display: swap;
 }
 
 /* Registered so the field's hue can cross-fade between views. */
@@ -63,6 +72,7 @@
     body {
         color: var(--color-ink);
         font-family: var(--font-sans);
+        font-synthesis: none;
         font-size: 1rem;
         line-height: 1.6;
         overflow-x: hidden;
@@ -71,16 +81,16 @@
     }
 
     h1, h2, h3, h4 {
-        font-weight: 500;
-        letter-spacing: -0.02em;
+        font-weight: 400;
+        letter-spacing: 0;
         text-wrap: balance;
     }
     /* Editorial serif for headings; small labels stay sans. */
     h1, h2, h3:not(.eyebrow):not(#kioskPaperTitle) {
         font-family: var(--font-serif);
         font-weight: 400;
-        letter-spacing: -0.03em;
-        line-height: 1.1;
+        letter-spacing: 0;
+        line-height: 1.15;
     }
 
     ::selection {
@@ -373,7 +383,7 @@
     --d-ink: #1F2328;
     --d-soft: #656D76;
     --d-hair: #D0D7DE;
-    font-family: 'Geist', -apple-system, 'Segoe UI', 'Helvetica Neue', sans-serif;
+    font-family: var(--font-sans);
     color: var(--d-ink);
     background:
         radial-gradient(60% 50% at 0% 0%, rgb(255 196 82 / 0.30) 0%, transparent 72%),
