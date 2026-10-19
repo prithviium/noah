@@ -80,8 +80,7 @@ class DocumentParser {
             for (let pageNum = 1; pageNum <= pdf.numPages; pageNum++) {
                 const page = await pdf.getPage(pageNum);
                 const textContent = await page.getTextContent();
-                const pageText = textContent.items.map(item => item.str).join(' ');
-                fullText += `\n--- Page ${pageNum} ---\n` + pageText;
+                fullText += `\n--- Page ${pageNum} ---\n` + this.itemsToText(textContent.items) + '\n';
             }
 
             return fullText;
@@ -89,6 +88,37 @@ class DocumentParser {
             console.error('PDF parsing error:', err);
             return await file.text();
         }
+    }
+
+    // pdf.js hands back loose text runs, not lines. Rebuild the lines from each
+    // run's position: a new line when the baseline moves, and a blank line when
+    // the gap is much bigger than a wrapped line (a paragraph break, which also
+    // keeps a page footer from being read as part of the last answer).
+    itemsToText(items) {
+        let out = '', line = '', lastY = null, lastEnd = null;
+        const flush = (blank) => {
+            if (line.trim()) out += line.trim() + '\n';
+            if (blank) out += '\n';
+            line = '';
+        };
+        for (const item of items) {
+            if (!item.str) continue;
+            const h = Math.max(item.height || 0, 8);
+            const x = item.transform[4], y = item.transform[5];
+            if (lastY !== null) {
+                const dy = lastY - y;
+                if (Math.abs(dy) > Math.max(3, h * 0.6)) {
+                    flush(dy > h * 2.8);
+                } else if (lastEnd !== null && x - lastEnd > h * 0.25 && !/\s$/.test(line) && !/^\s/.test(item.str)) {
+                    line += ' ';
+                }
+            }
+            line += item.str;
+            lastY = y;
+            lastEnd = x + (item.width || 0);
+        }
+        flush(false);
+        return out;
     }
 
     async extractTextFromImage(file) {
@@ -121,20 +151,30 @@ class DocumentParser {
         // come in a separate section at the end ("Answer Key" / "Solutions").
         // Solutions are kept apart from the question text: the question is
         // what NOAH asks, the solution is what the student's answer is judged by.
-        const lines = rawText.split('\n');
+        let lines = rawText.split('\n');
         const qRegex = /^(?:Q\s*(\d+)[:.)]?|Question\s*(\d+)[:.)]?|(\d+)[.)])\s*(.*)/i;
         const answerMarkRegex = /^(?:correct\s+)?(?:answer|ans|solution|sol|key)\s*[:.\-]\s*(.*)/i;
         const keyHeadingRegex = /^(?:answer\s*key|answers|solutions?|marking\s*scheme|model\s*answers?)\s*:?\s*$/i;
 
+        // Worksheets open with a title block (class, subject, marks). Once there
+        // are numbered questions, everything above the first one is not a question.
+        const firstQ = lines.findIndex(l => qRegex.test(l.trim()));
+        if (firstQ > 0) lines = lines.slice(firstQ);
+
         const entries = [];
         const keyed = new Map();
+        let ended = false;
         let current = null;
         let target = 'question';
         let inKey = false;
 
         lines.forEach(line => {
             const trimmed = line.trim();
-            if (!trimmed || trimmed.startsWith('---')) return;
+            if (trimmed.startsWith('---')) return;
+            // A blank line ends the text being collected, so a footer after the
+            // last answer is not glued onto it. A new question or an
+            // "Answer:" line picks collecting up again.
+            if (!trimmed) { ended = true; return; }
 
             if (keyHeadingRegex.test(trimmed)) {
                 inKey = true;
@@ -144,6 +184,7 @@ class DocumentParser {
 
             const match = trimmed.match(qRegex);
             if (match) {
+                ended = false;
                 const num = parseInt(match[1] || match[2] || match[3], 10);
                 const rest = match[4] || '';
                 if (inKey) {
@@ -168,14 +209,17 @@ class DocumentParser {
             }
 
             if (inKey) {
-                current.solution += ' ' + trimmed;
+                if (!ended) current.solution += ' ' + trimmed;
                 return;
             }
 
             const mark = trimmed.match(answerMarkRegex);
             if (mark) {
+                ended = false;
                 target = 'solution';
                 current.solution += ' ' + mark[1];
+            } else if (ended) {
+                // stray text after a blank line (a footer, a note): not part of this question
             } else if (target === 'solution') {
                 current.solution += ' ' + trimmed;
             } else {
