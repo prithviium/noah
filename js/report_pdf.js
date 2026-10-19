@@ -11,8 +11,19 @@
     const FAINT = '#9A9A98';
     const HOLE = '#2A2A2A';
     const FONT = 'DepartureMono';
+    // The dashboard's red / amber / green scale, deepened a step so it still
+    // reads on grey paper (the bright Primer tones fall below 3:1 here).
+    const GOOD = '#14602B', MID = '#7A5200', BAD = '#A6171F';
 
     const rgb = (hex) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
+
+    // Accuracy -> red at 0, amber at 50, green at 100.
+    function scoreHex(pct) {
+        const [A, B, C] = [BAD, MID, GOOD].map(rgb);
+        const p = Math.min(100, Math.max(0, pct));
+        const [from, to, t] = p <= 50 ? [A, B, p / 50] : [B, C, (p - 50) / 50];
+        return '#' + from.map((c, k) => Math.round(c + (to[k] - c) * t).toString(16).padStart(2, '0')).join('');
+    }
 
     function build(JsPDF, { student, className, insight, topics, fontBase64 }) {
         const doc = new JsPDF({ unit: 'pt', format: 'a4', compress: true });
@@ -81,11 +92,12 @@
 
             // ---------- Marks: boxed table ----------
             heading('Marks', 3);
+            const passed = scores.filter(s => s >= 60).length;
             const rows = [
-                ['Exams taken', String(results.length), 'Papers sat so far'],
-                ['Average score', `${avg}%`, 'Mean of all exam scores'],
-                ['Best score', `${Math.max(...scores)}%`, 'Highest single exam'],
-                ['Passed', `${scores.filter(s => s >= 60).length} / ${results.length}`, 'Exams at 60% or above'],
+                ['Exams taken', String(results.length), 'Papers sat so far', INK],
+                ['Average score', `${avg}%`, 'Mean of all exam scores', scoreHex(avg)],
+                ['Best score', `${Math.max(...scores)}%`, 'Highest single exam', scoreHex(Math.max(...scores))],
+                ['Passed', `${passed} / ${results.length}`, 'Exams at 60% or above', scoreHex((passed / results.length) * 100)],
             ];
             const cols = [0, 150, 250], tw = CW - 8;
             const rowH = 17;
@@ -100,10 +112,12 @@
             type(SIZE, INK);
             ['Metric', 'Result', 'Notes'].forEach((h, i) => doc.text(h, tx + cols[i] + 9, y + 1));
             let ry = y + 1 + rowH + 6;
-            rows.forEach(([a, b, c]) => {
+            rows.forEach(([a, b, c, hex]) => {
+                type(SIZE, INK);
                 doc.text(a, tx + cols[0] + 9, ry);
-                doc.text(b, tx + cols[2] - 9, ry, { align: 'right' });
                 doc.text(c, tx + cols[2] + 9, ry);
+                type(SIZE, hex);
+                doc.text(b, tx + cols[2] - 9, ry, { align: 'right' });
                 ry += rowH;
             });
             y += th + 6;
@@ -122,25 +136,25 @@
                 doc.line(x0 - 8, Y(v), x1 + 14, Y(v));
                 type(7, SOFT); doc.text(String(v), x0 - 14, Y(v) + 2.5, { align: 'right' });
             });
-            stroke(INK, 0.8); doc.setLineDashPattern([2.5, 2.5], 0);
+            stroke(GOOD, 0.9); doc.setLineDashPattern([2.5, 2.5], 0);
             doc.line(x0 - 8, Y(60), x1 + 14, Y(60));
             doc.setLineDashPattern([], 0);
-            type(7, SOFT); doc.text('PASS 60', x1 + 14, Y(60) - 4, { align: 'right' });
+            type(7, GOOD); doc.text('PASS 60', x1 + 14, Y(60) - 4, { align: 'right' });
             if (pts.length > 1) {
                 stroke(INK, 1.2);
                 pts.slice(1).forEach((r, i) => doc.line(X(i), Y(Number(pts[i].score) || 0), X(i + 1), Y(Number(r.score) || 0)));
             }
             pts.forEach((r, i) => {
                 const s = Number(r.score) || 0;
-                fill(INK); doc.rect(X(i) - 3, Y(s) - 3, 6, 6, 'F');
-                type(7.5, INK); doc.text(`${s}%`, X(i), Y(s) - 8, { align: 'center' });
+                fill(scoreHex(s)); doc.rect(X(i) - 3.5, Y(s) - 3.5, 7, 7, 'F');
+                type(7.5, scoreHex(s)); doc.text(`${s}%`, X(i), Y(s) - 8, { align: 'center' });
                 type(6.5, SOFT); doc.text(dateOf(r), X(i), y1 + 12, { align: 'center' });
             });
             y += chartH;
 
             // ---------- Topics ----------
             heading('Topics to revisit', 3);
-            if (topics.length) topics.slice(0, 12).forEach(([t, n]) => wrap(`- ${t.toUpperCase()} (${n})`));
+            if (topics.length) topics.slice(0, 12).forEach(([t, n]) => line(`- ${t.toUpperCase()} (${n})`, { hex: BAD }));
             else wrap('No weak topics have been flagged.');
         }
 
