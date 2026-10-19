@@ -1,182 +1,161 @@
 /**
  * Cognify - NOAH student performance report (PDF)
- * Builds an A4 document with jsPDF: a masthead, the figures that matter, a
- * performance summary, a hand-drawn score trend and weak topics. Vector only; no images, no fonts to download.
+ * A mission-report style document: grey paper, punch holes and a ruled margin
+ * down the left, Departure Mono throughout, markdown-like headings, boxed
+ * tables and a pixel-square score trend. Vector only; the font is embedded.
  */
 (function () {
-    const INK = '#1F2328';
-    const SOFT = '#656D76';
-    const HAIR = '#D0D7DE';
-    const GOOD = '#1A7F37';
-    const BAD = '#D1242F';
-    const WASH = { bad: '#FFEBE9' };
+    const PAPER = '#C7C7C5';
+    const INK = '#1A1A1A';
+    const SOFT = '#474747';
+    const FAINT = '#9A9A98';
+    const HOLE = '#2A2A2A';
+    const FONT = 'DepartureMono';
 
     const rgb = (hex) => [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16));
 
-    // Accuracy -> red / amber / green, the same scale the on-screen dashboard uses.
-    function scoreRgb(pct) {
-        const A = [209, 36, 47], B = [154, 103, 0], C = [26, 127, 55];
-        const p = Math.min(100, Math.max(0, pct));
-        const [from, to, t] = p <= 50 ? [A, B, p / 50] : [B, C, (p - 50) / 50];
-        return from.map((c, k) => Math.round(c + (to[k] - c) * t));
-    }
-
-    function build(JsPDF, { student, className, insight, topics }) {
+    function build(JsPDF, { student, className, insight, topics, fontBase64 }) {
         const doc = new JsPDF({ unit: 'pt', format: 'a4', compress: true });
+        doc.addFileToVFS('DepartureMono-Regular.ttf', fontBase64);
+        doc.addFont('DepartureMono-Regular.ttf', FONT, 'normal');
+
         const PW = doc.internal.pageSize.getWidth();
         const PH = doc.internal.pageSize.getHeight();
-        const M = 52;
-        const CW = PW - 2 * M;
-        const FOOT = 44;
-        let y = M;
+        const LEFT = 72, RIGHT = PW - 34;
+        const CW = RIGHT - LEFT;
+        const TOP = 108, BOTTOM = PH - 52;
+        const SIZE = 9, LEAD = 13;
+        let y = TOP;
 
         const fill = (hex) => doc.setFillColor(...rgb(hex));
-        const stroke = (hex, w = 0.6) => { doc.setDrawColor(...rgb(hex)); doc.setLineWidth(w); };
-        const color = (c) => (Array.isArray(c) ? doc.setTextColor(...c) : doc.setTextColor(...rgb(c)));
-        const font = (face, style, size, c) => { doc.setFont(face, style); doc.setFontSize(size); color(c); };
-        const room = (h) => { if (y + h > PH - FOOT - 12) { doc.addPage(); y = M; return true; } return false; };
+        const stroke = (hex, w = 0.8) => { doc.setDrawColor(...rgb(hex)); doc.setLineWidth(w); };
+        const type = (size = SIZE, hex = INK) => { doc.setFont(FONT, 'normal'); doc.setFontSize(size); doc.setTextColor(...rgb(hex)); };
 
-        const rule = (yy = y, hex = HAIR, w = 0.6) => { stroke(hex, w); doc.line(M, yy, PW - M, yy); };
-        const para = (str, { size = 10, face = 'helvetica', style = 'normal', c = INK, lead = 1.55, width = CW, gap = 0 } = {}) => {
-            font(face, style, size, c);
-            doc.splitTextToSize(String(str), width).forEach(line => {
-                room(size * lead);
-                doc.text(line, M, y + size);
-                y += size * lead;
-            });
-            y += gap;
+        // Paper, ruled margin and punch holes. Runs once per page, before its content.
+        function paper() {
+            fill(PAPER); doc.rect(0, 0, PW, PH, 'F');
+            stroke(INK, 0.7); doc.line(44, 0, 44, PH);
+            fill(HOLE);
+            for (let hy = 40; hy < PH; hy += 66) doc.circle(22, hy, 7.2, 'F');
+        }
+        paper();
+
+        const room = (h) => { if (y + h > BOTTOM) { doc.addPage(); paper(); y = TOP; return true; } return false; };
+        const gap = (n = 1) => { y += LEAD * n; };
+        const line = (str, { x = LEFT, hex = INK, size = SIZE, align } = {}) => {
+            room(LEAD); type(size, hex);
+            doc.text(String(str), x, y, align ? { align } : undefined);
+            y += LEAD;
         };
-        const section = (title) => {
-            room(60);
-            y += 22;
-            font('times', 'normal', 17, INK);
-            doc.text(title, M, y);
-            y += 9;
-            rule(y);
-            y += 16;
+        const wrap = (str, opts = {}) => {
+            type(opts.size || SIZE, opts.hex || INK);
+            doc.splitTextToSize(String(str), opts.width || CW).forEach(l => line(l, opts));
         };
+        const heading = (str, level = 2) => { room(LEAD * 3); gap(); line(`${'#'.repeat(level)} ${str.toUpperCase()}`); gap(0.5); };
 
         const results = [...student.results];
-        const dateOf = (r) => new Date(r.date).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
-        const today = new Date().toLocaleDateString(undefined, { day: 'numeric', month: 'long', year: 'numeric' });
+        const dateOf = (r) => String(r.date || '').split(' ')[0];
+        const stamp = new Date().toLocaleDateString('en-US', { month: 'short', day: '2-digit', year: 'numeric' }).toUpperCase();
 
-        // ---------- Masthead ----------
-        font('helvetica', 'bold', 9, INK);
-        doc.text('COGNIFY', M, y + 9, { charSpace: 2.4 });
-        const wordW = doc.getTextWidth('COGNIFY') + 7 * 2.4;
-        fill('#1F2328');
-        doc.roundedRect(M + wordW + 10, y + 0.5, 46, 13, 6.5, 6.5, 'F');
-        font('helvetica', 'bold', 7, '#FFFFFF');
-        doc.text('NOAH AI', M + wordW + 10 + 23, y + 9.2, { align: 'center', charSpace: 0.6 });
-        font('helvetica', 'normal', 9, SOFT);
-        doc.text('Student performance report', PW - M, y + 9, { align: 'right' });
-        y += 26;
-        rule(y, INK, 1.2);
-        y += 44;
-
-        font('times', 'normal', 36, INK);
-        doc.splitTextToSize(student.name, CW).forEach(line => { doc.text(line, M, y); y += 38; });
-        y -= 4;
-        font('helvetica', 'normal', 11, SOFT);
-        doc.text(`${student.id}   |   ${className}   |   Report date ${today}`, M, y + 11);
-        y += 34;
+        // ---------- Header block (counter is written at the end, once pages are known) ----------
+        y = 68;
+        line('# STUDENT PERFORMANCE REPORT');
+        y = TOP - 4;
+        wrap(`SUBJECT: PERFORMANCE SUMMARY FOR ${student.name.toUpperCase()}`);
+        line(`STUDENT ID: ${String(student.id).toUpperCase()}`);
+        line(`CLASS: ${className.toUpperCase()}`);
+        line(`REPORT DATE: ${stamp}`);
+        gap(0.5);
+        line('---');
 
         if (results.length === 0) {
-            para('This student has not taken an exam yet, so there is no performance to report.', { size: 12, gap: 6 });
+            heading('Overview');
+            wrap('This student has not taken an exam yet, so there is no performance to report.');
         } else {
             const scores = results.map(r => Number(r.score) || 0);
             const avg = Math.round(scores.reduce((t, s) => t + s, 0) / scores.length);
-            const best = Math.max(...scores);
-            const passed = scores.filter(s => s >= 60).length;
 
-            // ---------- Key figures ----------
-            const figs = [
-                ['Exams taken', String(results.length), INK],
-                ['Average score', `${avg}%`, scoreRgb(avg)],
-                ['Best score', `${best}%`, scoreRgb(best)],
-                ['Passed', `${passed} of ${results.length}`, INK],
+            // ---------- Overview ----------
+            heading('Overview');
+            wrap(insight);
+
+            // ---------- Marks: boxed table ----------
+            heading('Marks', 3);
+            const rows = [
+                ['Exams taken', String(results.length), 'Papers sat so far'],
+                ['Average score', `${avg}%`, 'Mean of all exam scores'],
+                ['Best score', `${Math.max(...scores)}%`, 'Highest single exam'],
+                ['Passed', `${scores.filter(s => s >= 60).length} / ${results.length}`, 'Exams at 60% or above'],
             ];
-            const colW = CW / figs.length;
-            figs.forEach(([label, value, c], i) => {
-                const x = M + i * colW;
-                if (i) { stroke(HAIR); doc.line(x - 14, y, x - 14, y + 58); }
-                font('helvetica', 'normal', 8.5, SOFT);
-                doc.text(label, x, y + 8);
-                font('times', 'normal', 30, c);
-                doc.text(value, x, y + 44);
+            const cols = [0, 150, 250], tw = CW - 8;
+            const rowH = 17;
+            const th = rowH * (rows.length + 1) + 12;
+            room(th + LEAD);
+            const tx = LEFT + 4;
+            stroke(INK, 1);
+            doc.rect(tx, y - 11, tw, th, 'S');
+            stroke(INK, 0.7);
+            [cols[1], cols[2]].forEach(c => doc.line(tx + c, y - 11, tx + c, y - 11 + th));
+            doc.line(tx, y - 11 + rowH + 3, tx + tw, y - 11 + rowH + 3);
+            type(SIZE, INK);
+            ['Metric', 'Result', 'Notes'].forEach((h, i) => doc.text(h, tx + cols[i] + 9, y + 1));
+            let ry = y + 1 + rowH + 6;
+            rows.forEach(([a, b, c]) => {
+                doc.text(a, tx + cols[0] + 9, ry);
+                doc.text(b, tx + cols[2] - 9, ry, { align: 'right' });
+                doc.text(c, tx + cols[2] + 9, ry);
+                ry += rowH;
             });
-            y += 66;
-            rule(y + 4);
-            y += 10;
-
-            // ---------- Prognosis ----------
-            section('Prognosis');
-            para(insight, { size: 13, face: 'times', lead: 1.5, gap: 2 });
+            y += th + 6;
 
             // ---------- Score trend ----------
-            section('Score trend');
+            heading('Score trend', 3);
             const pts = [...results].reverse().slice(-10);
             const chartH = 150;
-            room(chartH + 40);
-            const px0 = M + 30, px1 = PW - M - 34;
-            const py0 = y + 8, py1 = y + chartH - 22;
-            const X = (i) => (pts.length === 1 ? (px0 + px1) / 2 : px0 + (i * (px1 - px0)) / (pts.length - 1));
-            const Y = (v) => py1 - (v / 100) * (py1 - py0);
+            room(chartH + LEAD);
+            const x0 = LEFT + 34, x1 = RIGHT - 22;
+            const y0 = y + 4, y1 = y + chartH - 26;
+            const X = (i) => (pts.length === 1 ? (x0 + x1) / 2 : x0 + (i * (x1 - x0)) / (pts.length - 1));
+            const Y = (v) => y1 - (v / 100) * (y1 - y0);
             [0, 25, 50, 75, 100].forEach(v => {
-                stroke(v === 0 ? '#9AA2AA' : '#E6EAEE', v === 0 ? 0.9 : 0.5);
-                doc.line(px0 - 6, Y(v), px1 + 8, Y(v));
-                font('helvetica', 'normal', 7.5, SOFT);
-                doc.text(String(v), px0 - 12, Y(v) + 2.6, { align: 'right' });
+                stroke(v === 0 ? INK : FAINT, v === 0 ? 0.9 : 0.4);
+                doc.line(x0 - 8, Y(v), x1 + 14, Y(v));
+                type(7, SOFT); doc.text(String(v), x0 - 14, Y(v) + 2.5, { align: 'right' });
             });
-            stroke(GOOD, 0.9);
-            doc.setLineDashPattern([3, 3], 0);
-            doc.line(px0 - 6, Y(60), px1 + 8, Y(60));
+            stroke(INK, 0.8); doc.setLineDashPattern([2.5, 2.5], 0);
+            doc.line(x0 - 8, Y(60), x1 + 14, Y(60));
             doc.setLineDashPattern([], 0);
-            font('helvetica', 'normal', 7.5, GOOD);
-            doc.text('Pass 60%', px1 + 8, Y(60) - 4, { align: 'right' });
+            type(7, SOFT); doc.text('PASS 60', x1 + 14, Y(60) - 4, { align: 'right' });
             if (pts.length > 1) {
-                stroke(INK, 1.4);
+                stroke(INK, 1.2);
                 pts.slice(1).forEach((r, i) => doc.line(X(i), Y(Number(pts[i].score) || 0), X(i + 1), Y(Number(r.score) || 0)));
             }
             pts.forEach((r, i) => {
                 const s = Number(r.score) || 0;
-                fill('#FFFFFF'); stroke(rgbToHex(scoreRgb(s)), 2);
-                doc.circle(X(i), Y(s), 4, 'FD');
-                font('helvetica', 'bold', 8, scoreRgb(s));
-                doc.text(`${s}%`, X(i), Y(s) - 9, { align: 'center' });
-                font('helvetica', 'normal', 7, SOFT);
-                doc.text(dateOf(r), X(i), py1 + 14, { align: 'center' });
+                fill(INK); doc.rect(X(i) - 3, Y(s) - 3, 6, 6, 'F');
+                type(7.5, INK); doc.text(`${s}%`, X(i), Y(s) - 8, { align: 'center' });
+                type(6.5, SOFT); doc.text(dateOf(r), X(i), y1 + 12, { align: 'center' });
             });
-            y += chartH + 14;
+            y += chartH;
 
-            // ---------- Topics to revisit ----------
-            section('Topics to revisit');
-            if (topics.length) {
-                let x = M;
-                topics.slice(0, 12).forEach(([t, n]) => {
-                    const label = `${t}  x${n}`;
-                    font('helvetica', 'normal', 9, BAD);
-                    const w = doc.getTextWidth(label) + 20;
-                    if (x + w > PW - M) { x = M; y += 26; room(26); }
-                    fill(WASH.bad); doc.roundedRect(x, y, w, 19, 9.5, 9.5, 'F');
-                    doc.text(label, x + 10, y + 12.7);
-                    x += w + 8;
-                });
-                y += 28;
-            } else {
-                para('No weak topics have been flagged.', { size: 10, c: SOFT });
-            }
-
+            // ---------- Topics ----------
+            heading('Topics to revisit', 3);
+            if (topics.length) topics.slice(0, 12).forEach(([t, n]) => wrap(`- ${t.toUpperCase()} (${n})`));
+            else wrap('No weak topics have been flagged.');
         }
 
-        // ---------- Running footer ----------
+        gap();
+        line('---');
+        line('END OF REPORT');
+
+        // ---------- Running counter, top right ----------
         const pages = doc.getNumberOfPages();
         for (let p = 1; p <= pages; p++) {
             doc.setPage(p);
-            rule(PH - FOOT, HAIR, 0.6);
-            font('helvetica', 'normal', 8, SOFT);
-            doc.text(`Cognify NOAH  |  ${student.name}  |  ${className}`, M, PH - FOOT + 16);
-            doc.text(`Page ${p} of ${pages}`, PW - M, PH - FOOT + 16, { align: 'right' });
+            type(SIZE, INK);
+            doc.text(`${p}/${pages}`, RIGHT, 68, { align: 'right' });
+            type(7, SOFT);
+            doc.text('COGNIFY NOAH', LEFT, PH - 30);
         }
 
         doc.setProperties({
@@ -186,10 +165,6 @@
             creator: 'Cognify NOAH',
         });
         return doc;
-    }
-
-    function rgbToHex([r, g, b]) {
-        return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('');
     }
 
     window.reportPdf = { build };
