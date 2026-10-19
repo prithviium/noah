@@ -1,269 +1,343 @@
 ---
 name: Cognify NOAH
-description: Nearly clear liquid-glass panes over a pale cool field, deep blue-slate ink, one azure for what is live.
+description: Black-and-white frosted glass over a pale grey field, set entirely in Departure Mono; the student and admin dashboards sit on warm cream paper with red-amber-green data colour.
 colors:
-  canvas: "#E8F1FA"
-  field-top: "#F5F9FE"
-  ink: "#14213B"
-  ink-soft: "#2A3A5A"
-  muted: "#435779"
-  line: "rgb(20 33 59 / 0.10)"
-  line-strong: "rgb(20 33 59 / 0.24)"
-  accent: "#1553D6"
-  accent-wash: "rgb(21 83 214 / 0.12)"
+  canvas: "#F1F1F1"
+  field-top: "#FBFBFB"
+  ink: "#111111"
+  ink-soft: "#2B2B2B"
+  muted: "#4D4D4D"
+  line: "rgb(0 0 0 / 0.10)"
+  line-strong: "rgb(0 0 0 / 0.24)"
+  accent: "#111111"
+  accent-wash: "rgb(0 0 0 / 0.07)"
   ok: "#17603C"
-  ok-wash: "rgb(31 122 77 / 0.14)"
-  bad: "#B3263E"
-  bad-wash: "rgb(179 38 62 / 0.12)"
-  glass-fill: "rgb(255 255 255 / 0.26)"
-  glass-fill-frame: "rgb(255 255 255 / 0.18)"
-  glass-rim: "rgb(255 255 255 / 0.72)"
-  sunken: "rgb(20 33 59 / 0.05)"
-  smoked-navy-top: "rgb(48 74 124 / 0.9)"
-  smoked-navy-bottom: "rgb(20 33 59 / 0.94)"
-  orb-sky: "#A6CDF8"
-  orb-mint: "#AEE6D2"
-  orb-periwinkle: "#C9BFF5"
+  bad: "#9F2F2D"
+  glass-fill: "rgb(255 255 255 / 0.34)"
+  glass-fill-frame: "rgb(255 255 255 / 0.22)"
+  glass-fill-popover: "rgb(255 255 255 / 0.90)"
+  button-primary: "#111111"
+  button-primary-hover: "#333333"
+  field-orb-1: "#D2D2D2"
+  field-orb-2: "#BEBEBE"
+  field-orb-3: "#E4E4E4"
+  dash-paper: "#FBF9EE"
+  dash-card: "rgb(255 254 249 / 0.88)"
+  dash-hairline: "#D0D7DE"
+  dash-ink: "#1F2328"
+  dash-soft: "#656D76"
+  data-good: "#1A7F37"
+  data-mid: "#9A6700"
+  data-bad: "#D1242F"
+  report-paper: "#C7C7C5"
+  report-ink: "#1A1A1A"
 typography:
-  display:
-    fontFamily: "Manrope, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif"
-    fontSize: "clamp(3.5rem, 12vw, 6rem)"
-    fontWeight: 500
-    lineHeight: 0.95
-    letterSpacing: "-0.02em"
-  headline:
-    fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "clamp(1.75rem, 4vw, 2.5rem)"
-    fontWeight: 500
-    lineHeight: 1.25
-    letterSpacing: "-0.02em"
-  title:
-    fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "1.25rem"
-    fontWeight: 500
-    lineHeight: 1.375
-    letterSpacing: "-0.02em"
-  body:
-    fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "1rem"
+  family:
+    fontFamily: "'Departure Mono', ui-monospace, 'SF Mono', Menlo, monospace"
     fontWeight: 400
+  display:
+    fontSize: "clamp(3.5rem, 12vw, 6rem)"
+    lineHeight: 0.95
+    letterSpacing: "normal"
+  headline:
+    fontSize: "clamp(1.75rem, 4vw, 2.5rem)"
+    lineHeight: 1.15
+    letterSpacing: 0
+  title:
+    fontSize: "1.25rem"
+    lineHeight: 1.15
+  body:
+    fontSize: "1rem"
     lineHeight: 1.6
   label:
-    fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif"
-    fontSize: "0.8125rem"
-    fontWeight: 500
+    fontSize: "0.6875rem"
     lineHeight: 1.4
-    letterSpacing: "0.005em"
+    letterSpacing: "0.08em"
+    textTransform: uppercase
 rounded:
-  panel: "1.5rem"
-  frame: "2rem"
+  panel: "0.75rem"
+  frame: "1rem"
   modal: "1.75rem"
   pill: "9999px"
-spacing:
-  control-height: "2.75rem"
-  nav-height: "2.5rem"
-  button-x: "1.75rem"
-  button-x-sm: "1.25rem"
-  field-x: "1.125rem"
-components:
-  button-primary:
-    backgroundColor: "{colors.smoked-navy-bottom}"
-    textColor: "#FFFFFF"
-    rounded: "{rounded.pill}"
-    height: "{spacing.control-height}"
-    padding: "0 1.75rem"
-  button-secondary:
-    backgroundColor: "rgb(255 255 255 / 0.2)"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.pill}"
-    height: "{spacing.control-height}"
-    padding: "0 1.75rem"
-  button-danger:
-    backgroundColor: "rgb(255 255 255 / 0.2)"
-    textColor: "{colors.bad}"
-    rounded: "{rounded.pill}"
-    height: "{spacing.control-height}"
-    padding: "0 1.75rem"
-  glass-pane:
-    backgroundColor: "{colors.glass-fill}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.panel}"
-  glass-frame:
-    backgroundColor: "{colors.glass-fill-frame}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.frame}"
-  field:
-    backgroundColor: "{colors.sunken}"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.pill}"
-    height: "{spacing.control-height}"
-    padding: "0.625rem 1.125rem"
-  chip:
-    backgroundColor: "rgb(255 255 255 / 0.4)"
-    textColor: "{colors.muted}"
-    rounded: "{rounded.pill}"
-    padding: "0.125rem 0.75rem"
-  nav-link:
-    textColor: "{colors.muted}"
-    rounded: "{rounded.pill}"
-    height: "{spacing.nav-height}"
-    padding: "0 1.125rem"
-  nav-link-current:
-    backgroundColor: "rgb(255 255 255 / 0.62)"
-    textColor: "{colors.ink}"
-    rounded: "{rounded.pill}"
 ---
 
 # Design System: Cognify NOAH
 
-## Overview
+## 1. Overview
 
-**Creative North Star: "Glass Ply Over a Tinted Board"**
+NOAH is an AI oral examiner: it asks questions aloud, listens, and grades on the
+server. The interface is a quiet instrument for that job. Three audiences read it:
+students sitting an exam, teachers reviewing results, and academics judging how
+rigorously it examines. So the look stays calm and legible, and nothing decorative
+competes with the question, the timer, or the transcript.
 
-Every surface is a pane of nearly clear glass lying over a pale, softly coloured board. Nothing is a solid box: panes are 18 to 26 percent white, blur and saturate what is behind them, carry a 1px white rim and a lit top edge, and cast a soft offset shadow. The only rank between surfaces is how clear a pane is; the sign-in modal and the voice widget are the topmost plies. The board behind is a near-white vertical gradient with three large radial orbs (sky, mint, periwinkle) that drift slowly, and whose hue shifts per view so place is felt rather than labelled.
+The world is **monochrome frosted glass**. Nearly clear white panes with a strong
+backdrop blur float over a pale grey field of soft orbs and film grain. Ink is true
+black, accent is black, and the only chromatic colour on the public surfaces is a
+muted green and red for right and wrong answers. The one exception is deliberate:
+the **performance dashboards** sit on warm cream paper and use a red, amber, green
+scale, so data reads as data. The downloadable **PDF report** is its own artifact, a
+grey typewriter-style document.
 
-The mood is calm, light and considered. Ink is deep blue-slate, type is Manrope at 400 and 500 only, and the single azure accent is held for what is live. The look was applied to an unchanged layout and unchanged behavior: this system is a skin over the existing structure, not a new information architecture.
+One typeface carries everything: **Departure Mono**, a monospaced pixel font. The
+site is therefore a lo-fi technical instrument rather than a polished marketing
+page, and the roundness of glass and pill buttons softens it.
 
-**Key Characteristics:**
-- Translucent white panes, 1px white rim, inset top highlight, soft offset shadow, pointer-tracked sheen.
-- Pale cool board with three drifting orbs; hue cross-fades between views over 1.1s.
-- Pill geometry for every control; panes use 1.5rem and 2rem radii.
-- Primary action is smoked navy glass; secondary is clear glass; danger is clear glass with red text.
-- Selected navigation is the brightest glass pill, not an accent fill.
-- One typeface, two weights, tight negative tracking on headings only.
+## 2. Principles
 
-## Colors
+1. **The exam is sacred.** No ornament near the question, timer, transcript or the
+   particle swarm that shows NOAH's state.
+2. **Trust is visible.** Scores, verdicts and states read plainly, with numbers in
+   tabular figures. Scores are computed on the server and the UI never implies
+   otherwise.
+3. **NOAH's state is legible at a glance.** The swarm is dark and still while
+   listening, lighter and moving when NOAH speaks.
+4. **Calm over clever.** Students may be young or anxious: unambiguous copy,
+   no alarm colours except for genuine problems.
+5. **Pills are binding.** Buttons, fields, nav links and dropdown options are
+   pill-shaped (user requirement). Panels stay crisp at 12 to 16px radius.
 
-A pale cool field, deep blue-slate ink, and a single azure; every panel colour is a translucent white over the board rather than a solid.
+## 3. Colour
 
-### Primary
-- **Live Azure** (accent, #1553D6): the one accent. Caret, selection fill, focus ring (2px, 3px offset), the status dot, the partial-score count, `pill-accent`, and the field's focus border. It marks what is live or active; never a surface fill for decoration.
+Defined as tokens in `tailwind.src.css` (`@theme static`). Nothing is hard-coded in
+markup except a few translucent whites.
 
-### Secondary
-- **Smoked Navy Glass** (smoked-navy-top to smoked-navy-bottom, a 180deg gradient of rgb(48 74 124 / 0.9) to rgb(20 33 59 / 0.94)): the primary button and the round widget toggle. A dark glass, not a flat navy.
+### Public surfaces (black and white)
 
-### Neutral
-- **Deep Blue-Slate Ink** (ink, #14213B): body and headings; also the colour of the idle particle swarm.
-- **Ink Soft** (ink-soft, #2A3A5A): secondary prose inside glass notes.
-- **Muted Slate** (muted, #435779): labels, placeholders, inactive nav, chip text.
-- **Board Canvas** (canvas, #E8F1FA) over **Field Top** (field-top, #F5F9FE): the page ground the orbs sit on.
-- **Hairline** (line, ink at 10%) and **Hairline Strong** (line-strong, ink at 24%): ruled rows and dashed drop-zone borders.
-- **Glass Fill** (glass-fill 26% white; glass-fill-frame 18% white for the largest frames) with **Glass Rim** (72% white). **Sunken** (ink at 5%) for wells and fields.
-- **Orbs** (orb-sky #A6CDF8, orb-mint #AEE6D2, orb-periwinkle #C9BFF5): the three board hues, remapped per view (below).
+| Token | Value | Use |
+|---|---|---|
+| canvas | `#F1F1F1` | Page ground, `theme-color` |
+| ink | `#111111` | Text, primary button, focus ring, accent |
+| ink-soft | `#2B2B2B` | Secondary headings |
+| muted | `#4D4D4D` | Labels, help text (contrast 7:1 on canvas) |
+| line / line-strong | black at 10% / 24% | Hairlines, dividers |
+| surface | white at 38% | Glass fill |
+| sunken | black at 5% | Wells, transcript box |
+| ok | `#17603C` | Correct answers, pass |
+| bad | `#9F2F2D` | Wrong answers, errors |
 
-### Status
-- **OK Green** (ok, #17603C) and **Alarm Red** (bad, #B3263E), each with a 12 to 14 percent wash for chips and notices. Red also colours the danger button text.
+`accent` is the same black as `ink`: there is no brand hue. Selected text is black
+on white; focus rings are 2px black with a 3px offset.
 
-### Per-view hue
-Set by `document.documentElement.dataset.view`; the three registered custom properties `--f1/--f2/--f3` cross-fade over 1.1s.
-- Landing (default): sky, mint, periwinkle.
-- Student portal (`student-kiosk`): mint leads, sky, aqua (#B9ECEF).
-- Admin dashboard (`staff-dashboard`): periwinkle (#BAC6F6) leads, sky, lilac (#D9C9F5).
-- Exam (full-screen kiosk's own board): aqua (#A9DDEE), mint (#B4EAD9), periwinkle (#B7C9F7); fixed, not driven by the view attribute.
+### The field
 
-### Named Rules
-**The One Live Colour Rule.** Azure means live: focus, the status dot, a speaking NOAH. It does not decorate headings, panes or hover states.
-**The Tinted Board Rule.** Hue lives on the board behind the glass, never in the pane fill. Panes stay white-translucent so the board's hue comes through them.
+A fixed backdrop (`.aurora`) of three soft radial orbs in neutral greys
+(`#D2D2D2`, `#BEBEBE`, `#E4E4E4`) drifting slowly (42 to 54 s loops) over a
+`#FBFBFB` to `#F1F1F1` gradient, with a `feTurbulence` grain overlay at 9% in
+soft-light. Each view re-tints the orbs a few steps (`data-view` on `<html>`), and
+the change cross-fades through registered `@property` colours. The exam overlay
+carries its own aurora.
 
-## Typography
+### Dashboard paper (student and admin dashboards)
 
-**Display, body and label font:** Manrope (fallback ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif). Mono is aliased to the same stack; there is no second face.
+The dashboard is a cream sheet with a warm amber wash top-left and a lemon wash
+top-right (`#FBF9EE`), cards at `rgb(255 254 249 / 0.88)` with warm hairlines and
+amber-tinted shadows. Text uses `#1F2328` and `#656D76`. Data colour follows an
+interpolated scale from red `#D1242F` at 0 through amber `#9A6700` at 50 to green
+`#1A7F37` at 100. The same scale colours score text, chart points and chips.
 
-**Character:** One geometric sans, quiet and even. Hierarchy comes from size and a single step from 400 to 500, never from heavy weights. The page loads weights 300 to 600 but only 400 and 500 are used.
+### PDF report
 
-### Hierarchy
-- **Display** (500, clamp(3.5rem, 12vw, 6rem), 0.95, -0.02em): the NOAH wordmark on the landing, set uppercase. Large score figures use clamp(4rem, 12vw, 7rem) at 400/500 with tabular numerals.
-- **Headline** (500, clamp(1.75rem, 4vw, 2.5rem), tight): view titles such as the student greeting and the dashboard heading. Question text in the exam uses clamp(1.375rem, 2.6vw, 2rem).
-- **Title** (500, 1.25rem to 1.5rem): pane and modal headings.
-- **Body** (400, 1rem, 1.6): running text; 0.875rem and 0.75rem appear inside wells and notes.
-- **Label** (500, 0.8125rem, 0.005em, sentence case, muted): the `.eyebrow` helper as built, used for the live status chip and for definition-list captions. It is a plain small caption.
+Grey paper `#C7C7C5`, ink `#1A1A1A`. Data colours are the dashboard scale deepened one
+step (`#A6171F`, `#7A5200`, `#14602B`) because the brighter tones fall under 3:1 on grey.
 
-### Named Rules
-**The Two Weights Rule.** 400 for reading, 500 for everything that needs emphasis. No bold, no light.
-**The Numerals Rule.** Tables, scores and KPIs use tabular numerals.
+## 4. Typography
 
-## Layout
+**Departure Mono** (SIL OFL 1.1, v1.500), self-hosted from `/fonts/`
+(`DepartureMono-Regular.woff2` for the site, a TrueType copy for the PDF). It ships a
+single weight, so:
 
-The layout is the pre-existing one and was deliberately not changed by the restyle. Views switch in place under a sticky glass header bar. The landing is a two-column composition: headline and one primary pill on the left, a large glass frame holding the particle swarm on the right (46dvh tall on small screens, up to min(72dvh, 640px) at md). The exam screen pairs a sticky glass particle frame (34dvh on phones, full height minus header at lg) with the question and transcript pane. The dashboard opens with a KPI strip (2 columns, 4 at lg) of hairline-separated cells inside one glass-edged panel, followed by upload and results panes.
+- Nothing is bold. `font-synthesis: none`; headings are weight 400.
+- Hierarchy comes from **size, case and spacing**, not weight.
+- Negative letter-spacing is banned (it blurs a pixel grid). Headings use `0`.
+- Labels (`.eyebrow`, badges, table heads) are 11px, uppercase, tracked at 0.08em.
+- Body is 16px on a 1.6 line height. Numbers use `tabular-nums`.
 
-Spacing is Tailwind's 4px scale; controls are 2.75rem tall (nav 2.5rem), pane padding runs 1rem to 2.5rem, modals 2rem to 2.5rem. The main breakpoint is 1024px (lg).
+| Role | Size | Notes |
+|---|---|---|
+| Display ("NOAH") | clamp 3.5 to 6rem, line 0.95, uppercase | Landing only |
+| Headline | clamp 1.75 to 2.5rem, line 1.15 | View titles |
+| Title | 1.25 to 1.5rem | Card and modal headings |
+| Body | 1rem / 1.6 | Paragraphs, rows |
+| Label | 0.6875rem uppercase, 0.08em | Section labels, pills, table heads |
 
-On phones, wide dashboard tables scroll sideways inside their panes, with left and right edge-shadow gradients (0.9rem wide, ink at 20 percent) that move with the scroll and disappear when the table fits.
+Because the font is wide (about 0.64em per character), tight columns wrap earlier
+than they would in a proportional face. Phone width was checked for overflow on the
+landing, portal and admin views.
 
-## Elevation & Depth
+## 5. Shape and depth
 
-Depth is a hybrid: translucency and blur do the layering, a soft offset shadow does the lift. Panes are never opaque and never get hard shadows.
+- **Radii:** panel 12px, frame 16px, modal 28px, pills 9999px, `<kbd>` 4px.
+- **Depth** comes from glass, not drop shadow: a lit top edge (inset white highlight),
+  a soft offset shadow at roughly 16% black, and a 1px white rim. Shadows always have
+  an offset and a blur; there are no zero-offset glows.
 
-### Shadow Vocabulary
-- **Pane** (`inset 0 1px 0 rgb(255 255 255 / 0.9), inset 0 -1px 0 rgb(255 255 255 / 0.25), 0 18px 40px -22px rgb(20 33 59 / 0.32)`): `.glass`, `.panel`.
-- **Header bar** (`inset 0 -1px 0 rgb(255 255 255 / 0.5), 0 14px 34px -26px rgb(20 33 59 / 0.35)`): lit lower edge only; no side or top rim.
-- **Float** (`inset 0 1px 0 rgb(255 255 255 / 0.9), 0 30px 70px -28px rgb(20 33 59 / 0.45)`): modals and the voice widget window.
-- **Primary button** (`inset 0 1px 0 rgb(255 255 255 / 0.42), inset 0 -1px 0 rgb(0 0 0 / 0.22), 0 10px 22px -10px rgb(20 33 59 / 0.6)`).
-- **Clear button** (`inset 0 1px 0 rgb(255 255 255 / 0.9), inset 0 -1px 0 rgb(255 255 255 / 0.2), 0 8px 18px -12px rgb(20 33 59 / 0.35)`).
-- **Well** (`inset 0 1px 2px rgb(20 33 59 / 0.08), inset 0 0 0 1px rgb(255 255 255 / 0.45)`): sunken transcript and drop areas.
+### The glass recipe (`.glass`, `.panel`, `.glass-bar`)
 
-Backdrop recipe: panes blur 22px and saturate 1.7; buttons blur 14px and saturate 1.6; wells and washes blur 14px at 1.5; fields blur 10px.
+- Fill: white at 34% (frames 22%, popovers 90% so text behind never bleeds through)
+- `backdrop-filter: blur(30px) saturate(1.9)`
+- 1px white rim at 55% plus an inset 1px at 22%
+- Inset top highlight, inset soft bottom shade, outer shadow `0 18px 44px -26px` at 16%
+- A pointer-tracked **sheen** (`--mx`, `--my`, `--sheen`) brightens the surface and a
+  **spotlight rim** lights the 1px border where the cursor is. Both are transform-free
+  paint and are off for reduced motion.
 
-**Specular sheen.** On `.glass`, `.panel`, `.btn` and `.nav-link`, a radial white highlight (14rem) follows the pointer through `--mx/--my` and fades in on hover (`--sheen` 0 to 1, 0.4s spring ease); a static 135deg white gradient corner is always present. Sheen is skipped on touch devices and under reduced motion; on dark buttons it is toned to 40 percent.
+## 6. Components
 
-### Motion
-- Orbs drift on 42s, 54s and 48s alternating ease-in-out loops (translate plus scale).
-- Hue cross-fade between views: 1.1s ease.
-- Reveals: elements marked for reveal rise 16px and fade in on a spring (stiffness 100, damping 20) staggered by 70ms, via Motion.
-- Buttons lift 1px on hover and press down 1px at 0.985 scale; spring easing cubic-bezier(0.22, 1, 0.36, 1).
-- Reduced motion: orb drift, hue transition, button and nav transitions, the sheen and Motion reveals are all disabled; the status pulse and ping are stopped.
+### Buttons (all pills, 44px minimum height)
 
-### Named Rules
-**The Clearest Ply Rule.** The farther forward a surface sits, the clearer it should be. Modals and the widget are the topmost plies; they must not read as opaque white. The sign-in modal holds this: a 34 percent white pane over a sky-tinted 30 percent scrim with cool-tinted clear fields.
-**The Soft Shadow Rule.** Shadows are large-blur, negative-spread, ink-tinted. No hard offset blocks.
+- **Primary** (`.btn-primary`): flat `#111`, white text, hover `#333`, no shadow.
+  One per screen: the action the page exists for.
+- **Outline** (`.btn-outline`): clear glass with a white rim, black text.
+- **Danger** (`.btn-danger`): outline in `bad`.
+- **Clear** (`.btn-clear`): the landing "Launch Student Portal" pill. A seamless
+  frosted white veil at 26%, blur 26px, no border, no gradient.
+- Hover lifts 1px; press scales to 0.985; disabled drops to 45% opacity.
 
-## Shapes
+### Fields
 
-Everything interactive is a pill (9999px): buttons, fields, chips, nav links, the status chip. Panes are generously rounded: 1.5rem for `.panel`, 2rem for `.glass` frames, 1.75rem for modals; the widget toggle is a full circle. Borders are 1px white at 70 to 90 percent on glass, and ink at 10 to 24 percent on rules and drop zones. The KPI strip is the one place with hairline cell dividers instead of separate panes. Smaller notes and wells use rounded-xl.
-
-## Components
-
-### Buttons
-- **Shape:** full pill, 2.75rem tall, 1.75rem horizontal padding (small: 1.25rem, 0.875rem text), 0.9375rem at weight 500.
-- **Primary:** smoked navy glass, white text, 28 percent white rim. One per screen.
-- **Secondary:** clear glass (20 percent white), ink text, 85 percent white rim; hover raises fill to 40 percent.
-- **Danger:** same clear glass, text in Alarm Red.
-- **Hover / Focus:** lift 1px, shadow deepens, sheen follows pointer; focus is a 2px azure outline with 3px offset. Disabled drops to 45 percent opacity.
-
-### Chips
-- Pill, 0.8125rem 500, 40 percent white fill with white rim, muted text. Variants: ok (green on 12 percent green), bad (red on 12 percent red), accent (azure on 12 percent azure).
-
-### Cards / Containers
-- **Pane (`.panel`)** 1.5rem radius; **frame (`.glass`)** 2rem radius, lighter 18 percent fill; **header bar** full width, sticky, bottom edge only.
-- Fill, blur, rim and shadow as in Elevation & Depth. Modals add a 55 percent white fill (`bg-white/55`) and the Float shadow.
-
-### Inputs / Fields
-- Pill, 2.75rem tall, ink at 5 percent fill, 70 percent white rim, inset shadow, 10px blur. Hover lifts fill to 40 percent white; focus turns the border azure and the fill to 55 percent white. Placeholder is Muted Slate.
+Pill inputs, black at 5% fill with an inset shadow and a white rim; focus switches the
+border to ink and lifts the fill to white at 55%.
 
 ### Navigation
-- Pill links, 2.5rem tall, 500 weight, muted at rest, ink on hover. The current view (`aria-current="page"`) is the brightest glass pill: 62 percent white, 90 percent white rim, lit top edge, soft shadow. No accent fill.
 
-### Particle Swarm (signature)
-- A three.js instanced swarm inside a clear glass frame. At rest and while listening it is dark blue-slate (HSL hue 0.6, saturation 0.55, lightness 0.10 to 0.24 pulsing); while NOAH speaks it turns azure (HSL 0.617, 0.88, 0.46 to 0.56). Particles part around the cursor; repulsion is off under reduced motion.
+A sticky glass bar. Left: the **COGNIFY** wordmark and a `NOAH AI` tag form one
+button that returns to the landing page (there is no separate Home link). Right: pill
+links, **Student Portal** and **Admin Dashboard**; the current view is the brightest
+pill. A hamburger opens the same two links on phones.
 
-## Do's and Don'ts
+### Badges (`.pill`)
 
-### Do:
-- **Do** build every new surface from the glass recipe: translucent white fill, backdrop blur with saturate, 1px white rim, inset top highlight, soft offset shadow.
-- **Do** keep one smoked-navy primary pill per screen; make secondary actions clear glass.
-- **Do** mark the current view with the brightest glass pill.
-- **Do** colour the board, not the pane: add hue through the view orbs.
-- **Do** check text contrast on any pane over the busiest part of the board; the exam screen must stay legible.
-- **Do** keep reduced-motion parity for any new drift, transition or sheen.
+Small uppercase mono capsules. Neutral by default; `pill-ok` (green wash),
+`pill-bad` (red wash), `pill-accent` (neutral grey wash).
 
-### Don't:
-- **Don't** use solid or near-opaque white panes, hard-edged boxes, or flat cards; nothing is a solid box.
-- **Don't** use hard offset or block shadows.
-- **Don't** introduce a second typeface, or weights outside 400 and 500.
-- **Don't** spend the azure on decoration or on a nav selection fill.
-- **Don't** add rectangular or square buttons; controls are pills.
+### Dropdown menus
 
-### Known open items (honest state of the build)
-- Resolved after review: the sign-in modal and the clear secondary pills (now a white-to-sky gradient) read as glass; keep new top-ply surfaces at or below roughly 34 percent white.
-- Phone dashboard tables scroll horizontally inside their panes, signalled by edge shadows; this is a stopgap for wide tables, not a responsive table pattern.
-- The azure accent is #1553D6 in CSS but the particle code comment and speaking colour derive from #1C64F2 (HSL 0.617), the earlier brief value. The two blues are close but not the same; the CSS token is canonical.
+Used on the admin dashboard for class and student. A pill trigger with a chevron
+opens a frosted panel of pill options (90% white, scrolls past 18rem). Closes on
+outside click and Esc; opening one closes the other. Options scale to any number of
+classes.
+
+### Modals
+
+Sign-in, sign-up, admin passkey, submit confirmation and the full-screen gate: a
+26% white scrim with a light blur, then a glass panel with a 28px radius.
+
+## 7. Screens
+
+### Landing
+
+A split hero. Left: the "NOAH" display word, one line of copy, and the clear-glass
+**Launch Student Portal** pill. Right: a large glass frame holding the live particle
+swarm (Three.js, instanced). Reveal motion on entry.
+
+### Student portal
+
+Header with greeting, class badge, student ID and a **Dashboard** toggle beside it,
+then *Switch profile* and *Log out*. Below, two glass panels:
+
+- **Assigned oral papers.** Each row shows the title, class, question count and a
+  state badge. A paper already sat shows **Attempted** with a disabled button and the
+  note that a teacher must approve another attempt; once approved it shows
+  **Retake approved** and **Retake exam**.
+- **Past results**, newest first, with the score coloured by pass or fail.
+
+The **Dashboard** toggle opens the performance dashboard (section 8) above the lists.
+
+### Exam (full screen kiosk)
+
+The exam locks into full screen with its own aurora, a thin progress rail, and a
+split layout: question and answer on the left, the particle swarm on the right.
+Each question has a fixed 60-second answer window with a visible clock, a mic that
+stays open across pauses, a typing fallback, **Next question** and **Submit test**.
+Leaving full screen covers the exam with a gate until the student returns.
+
+### Admin dashboard
+
+Management view: a four-cell KPI strip, a paper upload zone (PDF or photo, parsed in
+the browser), the papers table, and the submissions table. On phones every table
+row stacks into a labelled list.
+
+The header carries **Student dashboard**, which replaces the page in place with:
+
+1. Title row: "Student dashboard" with the **class** dropdown and the **student**
+   dropdown directly beside it.
+2. A blank state with one plain line of guidance until a student is chosen.
+3. The chosen student's dashboard, then an **Attempts and retakes** list with
+   **Approve retake** and **Revoke retake**, then **Download report (PDF)**.
+
+Every registered student is listed, including those with no exams.
+
+## 8. Performance dashboard
+
+Shared by the student (own results) and the admin (any student). On cream paper:
+
+- **Four figures:** exams taken, average, best score, passed. Average and best are
+  coloured by score.
+- **Prognosis:** one or two plain-English sentences (average, change since the first
+  exam, topic to practise), revealed word by word with a blur-in.
+- **Score trend:** a hand-built SVG line chart, no chart library, with a dashed green
+  60% pass line and score-coloured points.
+- **Answers overall:** a rounded bar split into correct, partial and wrong, with
+  counts, plus a *Fix these first* list of weak-topic chips.
+- **Exam breakdown:** a collapsible table, native `<details>`.
+
+## 9. PDF report
+
+Built client-side with jsPDF (`js/report_pdf.js`), A4, vector only, Departure Mono
+embedded. Modelled on a typewritten mission report: grey paper, a column of dark
+punch holes and a ruled margin on the left, `# HEADINGS` in markdown style, boxed
+tables, and a `n/N` page counter at the top right.
+
+Sections: header block (subject, student ID, class, date), `## OVERVIEW`
+(Prognosis text), `### MARKS` (boxed table: metric, result, notes), `### SCORE
+TREND` (chart with square points and a green pass line), `### TOPICS TO REVISIT`
+(red list), `END OF REPORT`. Marks and performance only; no exam-by-exam history.
+
+## 10. Motion
+
+One authored moment per screen, ease-out, transform and opacity first.
+
+- Reveal on entry via the Motion library (`data-reveal`), reduced to nothing for
+  `prefers-reduced-motion`.
+- Orbs drift slowly; the swarm breathes and parts around the pointer.
+- Prognosis words fade in with a 12px blur over 0.55s, staggered.
+- Buttons lift and press; pointer sheen follows the cursor.
+- All of the above are disabled or reduced under `prefers-reduced-motion`.
+
+## 11. Accessibility
+
+- Contrast: body text 7:1 or better on canvas; data colours checked against their
+  surface, which is why the PDF scale is deepened.
+- Targets at least 44px. Focus is always a visible 2px black ring.
+- Charts have text alternatives (`role="img"` with an `aria-label`, `<title>` on
+  points); the answer bar announces its counts.
+- Dropdowns expose `aria-haspopup`, `aria-expanded`, `role="listbox"` and `option`.
+- Voice input needs a Chromium browser; others get a typing fallback with notice.
+- Text over translucent surfaces: popovers are 90% opaque; panels keep a minimum
+  34% white under blur so text stays readable over the orbs.
+
+## 12. Do and don't
+
+**Do** keep one primary button per screen, keep pills for interactive controls,
+use size and case for hierarchy, colour scores with the shared scale, and reuse
+`.glass`, `.panel`, `.btn-*` and `.pill` instead of new one-offs.
+
+**Don't** add a second typeface or any bold weight, tint the public UI with a brand
+hue, use gradient fills on buttons, use negative letter-spacing, put decoration near
+the exam, or put the student dashboard's cream paper on public screens.
+
+## 13. Where things live
+
+| File | Holds |
+|---|---|
+| `tailwind.src.css` | Tokens, glass system, buttons, fields, nav, dashboard (`.dash*`), tables, motion; compiled to `tailwind.css` with `npm run build:css` |
+| `index.html` | All markup: landing, portal, admin, exam kiosk, modals |
+| `js/app.js` | View state, exam flow, both dashboards, dropdowns, retake controls |
+| `js/audio_visualizer.js` | Three.js particle swarm |
+| `js/report_pdf.js` | The PDF report |
+| `js/voice_engine.js` | Speech recognition and synthesis |
+| `fonts/` | Departure Mono (woff2, ttf) and its licence |
+
+Rebuild the CSS after changing `tailwind.src.css` or adding Tailwind classes in
+markup or in JS template strings.
