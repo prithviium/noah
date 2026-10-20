@@ -204,7 +204,7 @@ class UltronParticleCore {
         setTimeout(() => {
             this.setMode('idle');
             if (onComplete) onComplete();
-        }, 1400);
+        }, 900);
     }
 
     animate() {

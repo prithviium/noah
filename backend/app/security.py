@@ -10,6 +10,12 @@ from app.config import settings
 pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
 
 
+# A real bcrypt hash of a throwaway string. Login verifies against it when the
+# email is unknown, so timing doesn't reveal which emails exist. Precomputed:
+# hashing at import cost a bcrypt round (a few hundred ms) on every cold start.
+DUMMY_HASH = "$2b$12$kZvGr6CEqSWwYCc1wINMN.RoZCPJAJ7NRBnpaecDEVETXyIzFMTjK"
+
+
 def hash_password(password: str) -> str:
     return pwd_context.hash(password)
 

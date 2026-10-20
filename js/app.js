@@ -288,6 +288,20 @@ class AppController {
         }
     }
 
+    // Disables the form's submit button and relabels it while a request runs, so
+    // a slow connection reads as "working" and a second click can't resubmit.
+    async withPending(form, label, task) {
+        const btn = form.querySelector('button[type="submit"]');
+        if (btn && btn.disabled) return;
+        const original = btn ? btn.textContent : '';
+        if (btn) { btn.disabled = true; btn.textContent = label; }
+        try {
+            return await task();
+        } finally {
+            if (btn) { btn.disabled = false; btn.textContent = original; }
+        }
+    }
+
     bindAuthEvents() {
         const authModal = document.getElementById('authModal');
         const closeAuthModal = document.getElementById('closeAuthModalBtn');
@@ -330,13 +344,15 @@ class AppController {
                 e.preventDefault();
                 const email = document.getElementById('loginStudentEmail').value.trim();
                 const password = document.getElementById('loginStudentPassword').value;
-                try {
-                    await window.authManager.loginStudent(email, password);
-                    this.updateUserAuthHeaderUI();
-                    this.playCinematicLoginTransition('student-kiosk');
-                } catch (err) {
-                    alert(err.message || 'Login failed. Please check your email and password.');
-                }
+                await this.withPending(studentLoginForm, 'Signing in…', async () => {
+                    try {
+                        await window.authManager.loginStudent(email, password);
+                        this.updateUserAuthHeaderUI();
+                        this.playCinematicLoginTransition('student-kiosk');
+                    } catch (err) {
+                        alert(err.message || 'Login failed. Please check your email and password.');
+                    }
+                });
             });
         }
 
@@ -354,13 +370,15 @@ class AppController {
                 const id = document.getElementById('signupStudentId').value.trim();
                 const grade = document.getElementById('signupStudentGrade').value;
                 const code = document.getElementById('signupCode').value.trim();
-                try {
-                    await window.authManager.signupStudent(email, password, name, id, grade, code);
-                    this.updateUserAuthHeaderUI();
-                    this.playCinematicLoginTransition('student-kiosk');
-                } catch (err) {
-                    alert(err.message || 'Could not create your account. Please try again.');
-                }
+                await this.withPending(studentSignupForm, 'Creating account…', async () => {
+                    try {
+                        await window.authManager.signupStudent(email, password, name, id, grade, code);
+                        this.updateUserAuthHeaderUI();
+                        this.playCinematicLoginTransition('student-kiosk');
+                    } catch (err) {
+                        alert(err.message || 'Could not create your account. Please try again.');
+                    }
+                });
             });
         }
 
@@ -368,13 +386,15 @@ class AppController {
             adminLoginForm.addEventListener('submit', async (e) => {
                 e.preventDefault();
                 const passkey = document.getElementById('authAdminPasskey').value.trim();
-                const res = await window.authManager.loginAsAdmin(passkey);
-                if (res.success) {
-                    this.updateUserAuthHeaderUI();
-                    this.playCinematicLoginTransition('staff-dashboard');
-                } else {
-                    alert(res.message);
-                }
+                await this.withPending(adminLoginForm, 'Checking…', async () => {
+                    const res = await window.authManager.loginAsAdmin(passkey);
+                    if (res.success) {
+                        this.updateUserAuthHeaderUI();
+                        this.playCinematicLoginTransition('staff-dashboard');
+                    } else {
+                        alert(res.message);
+                    }
+                });
             });
         }
     }
@@ -618,22 +638,26 @@ class AppController {
         if (!currentUser || currentUser.role !== 'student') return;
         const userGrade = currentUser.gradeLevel || 'Class 5';
 
-        const gradePapers = await window.dataStore.getPapersForGrade(userGrade);
-        let attempted = new Set(), approved = new Set();
-        try {
-            const status = await window.dataStore.getMyAttemptStatus();
-            attempted = new Set(status.attemptedPaperIds);
-            approved = new Set(status.approvedPaperIds);
-        } catch (err) {
-            // Status is only for display; the server enforces the lock either way.
-        }
-        const widgetSelect = document.getElementById('widgetPaperSelect');
-        const studentPapersList = document.getElementById('studentAssignedPapersList');
-
+        // The name, class and ID are already known from sign-in: show them
+        // straight away instead of after the lists have loaded.
         document.getElementById('displayStudentName').innerText = currentUser.studentName || 'Student';
         document.getElementById('displayStudentGrade').innerText = currentUser.gradeLevel || 'Class 5';
-        this.toggleStudentDashboard(false);
         document.getElementById('displayStudentId').innerText = currentUser.studentId || '—';
+        this.toggleStudentDashboard(false);
+        const listEl = document.getElementById('studentAssignedPapersList');
+        if (listEl && !listEl.children.length) listEl.innerHTML = '<p class="py-5 text-sm text-muted">Loading your papers…</p>';
+
+        // Papers, attempt status and past results are independent: fetch together.
+        const historyDone = this.renderStudentHistory();
+        const [gradePapers, status] = await Promise.all([
+            window.dataStore.getPapersForGrade(userGrade),
+            // Status is only for display; the server enforces the lock either way.
+            window.dataStore.getMyAttemptStatus().catch(() => null)
+        ]);
+        const attempted = new Set(status ? status.attemptedPaperIds : []);
+        const approved = new Set(status ? status.approvedPaperIds : []);
+        const widgetSelect = document.getElementById('widgetPaperSelect');
+        const studentPapersList = document.getElementById('studentAssignedPapersList');
 
         if (studentPapersList) {
             if (gradePapers.length === 0) {
@@ -670,7 +694,7 @@ class AppController {
             `).join('');
         }
 
-        await this.renderStudentHistory();
+        await historyDone;
 
     }
 

@@ -13,7 +13,7 @@ import random
 from datetime import datetime, timedelta
 
 from fastapi import HTTPException, Request, status
-from sqlalchemy import delete, func, select
+from sqlalchemy import and_, delete, func, select
 from sqlalchemy.orm import Session
 
 from app.config import settings
@@ -85,6 +85,31 @@ def check(db: Session, key: str, limit: int, window_seconds: int) -> None:
     )
     retry = window_seconds - int((datetime.utcnow() - pivot).total_seconds()) if pivot else window_seconds
     raise _too_many(retry)
+
+
+def check_many(db: Session, specs: list[tuple[str, int, int]]) -> None:
+    """check() for several (key, limit, window_seconds) at once in a single
+    query: login makes three of these, and each separate query is a full
+    round trip to the database. Raises for the first spec over its limit."""
+    now = datetime.utcnow()
+    counts = [
+        func.count().filter(and_(RateLimitEvent.key == key, RateLimitEvent.created_at >= now - timedelta(seconds=window)))
+        for key, _limit, window in specs
+    ]
+    row = db.execute(select(*counts).where(RateLimitEvent.key.in_([key for key, _, _ in specs]))).one()
+    for (key, limit, window), count in zip(specs, row):
+        if count >= limit:
+            check(db, key, limit, window)  # over the limit: reuse the single-key path to work out the wait
+
+
+def record_many(db: Session, keys: list[str], clear: list[str] | None = None) -> None:
+    """Record one event per key, and optionally clear other keys, in one commit."""
+    db.add_all([RateLimitEvent(key=key) for key in keys])
+    if clear:
+        db.execute(delete(RateLimitEvent).where(RateLimitEvent.key.in_(clear)))
+    if random.random() < 0.02:
+        db.execute(delete(RateLimitEvent).where(RateLimitEvent.created_at < datetime.utcnow() - _KEEP))
+    db.commit()
 
 
 def record(db: Session, key: str) -> None:

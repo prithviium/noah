@@ -1,7 +1,7 @@
 import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
-from sqlalchemy import func
+from sqlalchemy import and_, func, or_
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -11,7 +11,7 @@ from app.deps import get_current_principal, Principal
 from app.models import User
 from app import ratelimit
 from app.schemas import AdminLoginRequest, AuthConfig, LoginRequest, StudentSignupRequest, TokenResponse, UserOut
-from app.security import create_access_token, hash_password, verify_password
+from app.security import DUMMY_HASH, create_access_token, hash_password, verify_password
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
@@ -33,8 +33,6 @@ ADMIN_FAIL_ALL_LIMIT = (300, 60 * 60)   # wrong passkeys from anywhere: the
                                        # spread-out guesser is capped too
 
 
-_DUMMY_HASH = hash_password("not-a-real-password")
-
 
 def _student_user_out(user: User) -> UserOut:
     return UserOut(
@@ -48,16 +46,20 @@ def _student_user_out(user: User) -> UserOut:
 
 @router.post("/signup", response_model=TokenResponse)
 def signup(payload: StudentSignupRequest, request: Request, db: Session = Depends(get_db)):
-    ratelimit.hit(db, f"signup:ip:{ratelimit.client_ip(request)}", *SIGNUP_IP_LIMIT)
+    signup_key = f"signup:ip:{ratelimit.client_ip(request)}"
+    ratelimit.check(db, signup_key, *SIGNUP_IP_LIMIT)
     if settings.student_signup_code and not secrets.compare_digest(
         payload.signup_code.strip().encode(), settings.student_signup_code.encode()
     ):
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Enter the class code your teacher gave you")
-    if db.query(User).filter(func.lower(User.email) == payload.email).first():
+    # One query for both duplicate checks (each query is a round trip to the database).
+    clash = db.query(User.email, User.student_id).filter(or_(
+        func.lower(User.email) == payload.email,
+        and_(User.grade_level == payload.grade_level, func.lower(User.student_id) == payload.student_id.lower()),
+    )).all()
+    if any(email.lower() == payload.email for email, _ in clash):
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "An account with this email already exists")
-    if db.query(User).filter(
-        User.grade_level == payload.grade_level, func.lower(User.student_id) == payload.student_id.lower()
-    ).first():
+    if clash:
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
             "That student ID is already registered for this class. Ask your teacher if this is a mistake.",
@@ -70,16 +72,19 @@ def signup(payload: StudentSignupRequest, request: Request, db: Session = Depend
         grade_level=payload.grade_level,
     )
     db.add(user)
+    # Counted in the same commit as the new account.
+    db.add(ratelimit.RateLimitEvent(key=signup_key))
     try:
+        db.flush()
+        out = _student_user_out(user)
+        token = create_access_token(user.id, "student")
         db.commit()
     except IntegrityError:
         # Two simultaneous signups with the same email or student ID: the
         # unique indexes let exactly one through.
         db.rollback()
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "An account with this email or student ID already exists")
-    db.refresh(user)
-    token = create_access_token(user.id, "student")
-    return TokenResponse(token=token, user=_student_user_out(user))
+    return TokenResponse(token=token, user=out)
 
 
 @router.get("/config", response_model=AuthConfig)
@@ -93,37 +98,34 @@ def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)
     ip = ratelimit.client_ip(request)
     pair_key = f"login:fail:{payload.email}:{ip}"
     email_key = f"login:fail:email:{payload.email}"
-    ratelimit.hit(db, f"login:ip:{ip}", *LOGIN_IP_LIMIT)
-    ratelimit.check(db, pair_key, *LOGIN_FAIL_LIMIT)
-    ratelimit.check(db, email_key, *LOGIN_FAIL_EMAIL_LIMIT)
+    ip_key = f"login:ip:{ip}"
+    ratelimit.check_many(db, [(ip_key, *LOGIN_IP_LIMIT), (pair_key, *LOGIN_FAIL_LIMIT), (email_key, *LOGIN_FAIL_EMAIL_LIMIT)])
 
     user = db.query(User).filter(func.lower(User.email) == payload.email).first()
     # Unknown emails still run a bcrypt check so response time doesn't reveal
     # whether the account exists.
-    valid = verify_password(payload.password, user.hashed_password if user else _DUMMY_HASH)
+    valid = verify_password(payload.password, user.hashed_password if user else DUMMY_HASH)
     if not user or not valid:
-        ratelimit.record(db, pair_key)
-        ratelimit.record(db, email_key)
+        ratelimit.record_many(db, [ip_key, pair_key, email_key])
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid email or password")
     # A correct login wipes this address's earlier typos. The all-addresses
     # count is left to age out, so an attacker can't reset it by logging in
     # to an account of their own.
-    ratelimit.clear(db, pair_key)
+    out = _student_user_out(user)
     token = create_access_token(user.id, "student")
-    return TokenResponse(token=token, user=_student_user_out(user))
+    ratelimit.record_many(db, [ip_key], clear=[pair_key])
+    return TokenResponse(token=token, user=out)
 
 
 @router.post("/admin-login", response_model=TokenResponse)
 def admin_login(payload: AdminLoginRequest, request: Request, db: Session = Depends(get_db)):
     ip_key = f"admin:fail:ip:{ratelimit.client_ip(request)}"
-    ratelimit.check(db, ip_key, *ADMIN_FAIL_IP_LIMIT)
-    ratelimit.check(db, "admin:fail:all", *ADMIN_FAIL_ALL_LIMIT)
+    ratelimit.check_many(db, [(ip_key, *ADMIN_FAIL_IP_LIMIT), ("admin:fail:all", *ADMIN_FAIL_ALL_LIMIT)])
 
     # Constant-time comparison, so response timing can't reveal how much of a
     # guess was right.
     if not secrets.compare_digest(payload.passkey.encode(), settings.admin_passkey.encode()):
-        ratelimit.record(db, ip_key)
-        ratelimit.record(db, "admin:fail:all")
+        ratelimit.record_many(db, [ip_key, "admin:fail:all"])
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid admin passkey")
     token = create_access_token("admin", "admin")
     return TokenResponse(token=token, user=UserOut(role="admin", adminName="Institute Admin"))
