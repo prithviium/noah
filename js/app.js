@@ -659,33 +659,51 @@ class AppController {
         const widgetSelect = document.getElementById('widgetPaperSelect');
         const studentPapersList = document.getElementById('studentAssignedPapersList');
 
-        if (studentPapersList) {
-            if (gradePapers.length === 0) {
+        const subjectSel = document.getElementById('paperSubjectFilter');
+        const searchEl = document.getElementById('paperSearch');
+        const renderPapers = () => {
+            const subject = subjectSel.value;
+            searchEl.disabled = !subject;
+            if (!subject) {
+                studentPapersList.innerHTML = '<p class="py-5 text-sm text-muted">Choose a subject to see its papers.</p>';
+                return;
+            }
+            const q = searchEl.value.trim().toLowerCase();
+            const shown = gradePapers.filter(p => p.subjectId === subject && p.title.toLowerCase().includes(q));
+            if (shown.length === 0) {
                 studentPapersList.innerHTML = `
                     <div class="rounded-panel border border-dashed border-line-strong p-8">
-                        <p class="text-base">No active papers for ${this.esc(userGrade)}</p>
-                        <p class="mt-1 text-xs text-muted">An admin can upload a PDF or photo test paper for ${this.esc(userGrade)} from the Admin Dashboard.</p>
+                        <p class="text-base">No papers found</p>
+                        <p class="mt-1 text-xs text-muted">No ${this.esc(userGrade)} papers match${q ? ' your search' : ' this subject yet'}.</p>
                     </div>
                 `;
-            } else {
-                studentPapersList.innerHTML = gradePapers.map(paper => {
-                    const locked = attempted.has(paper.id) && !approved.has(paper.id);
-                    const retake = attempted.has(paper.id) && approved.has(paper.id);
-                    return `
-                    <div data-reveal class="rule-row grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 py-5">
-                        <div class="min-w-0">
-                            <p class="text-lg leading-snug">${this.esc(paper.title)}</p>
-                            <p class="mt-1 text-xs text-muted">${this.esc(paper.gradeLevel)} · ${paper.questions.length} oral questions
-                                ${locked ? '<span class="pill ml-2">Attempted</span>' : ''}${retake ? '<span class="pill pill-ok ml-2">Retake approved</span>' : ''}</p>
-                            ${locked ? '<p class="mt-1 text-xs text-muted">Your teacher must approve another attempt.</p>' : ''}
-                        </div>
-                        ${locked
-                            ? '<button type="button" disabled class="btn btn-outline btn-sm">Attempted</button>'
-                            : `<button type="button" data-start-paper="${this.esc(paper.id)}" class="btn btn-primary btn-sm">${retake ? 'Retake exam' : 'Start exam'}</button>`}
-                    </div>`;
-                }).join('');
+                return;
             }
+            studentPapersList.innerHTML = shown.map(paper => {
+                const locked = attempted.has(paper.id) && !approved.has(paper.id);
+                const retake = attempted.has(paper.id) && approved.has(paper.id);
+                return `
+                <div data-reveal class="rule-row grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 py-5">
+                    <div class="min-w-0">
+                        <p class="text-lg leading-snug">${this.esc(paper.title)}</p>
+                        <p class="mt-1 text-xs text-muted">${this.esc(paper.gradeLevel)} · ${paper.questions.length} oral questions
+                            ${locked ? '<span class="pill ml-2">Attempted</span>' : ''}${retake ? '<span class="pill pill-ok ml-2">Retake approved</span>' : ''}</p>
+                        ${locked ? '<p class="mt-1 text-xs text-muted">Your teacher must approve another attempt.</p>' : ''}
+                    </div>
+                    ${locked
+                        ? '<button type="button" disabled class="btn btn-outline btn-sm">Attempted</button>'
+                        : `<button type="button" data-start-paper="${this.esc(paper.id)}" class="btn btn-primary btn-sm">${retake ? 'Retake exam' : 'Start exam'}</button>`}
+                </div>`;
+            }).join('');
             this.revealIn(studentPapersList);
+        };
+        if (studentPapersList && subjectSel && searchEl) {
+            const keep = subjectSel.value;
+            subjectSel.innerHTML = '<option value="">Choose a subject</option>' + window.dataStore.getSubjects().map(s => `<option value="${s.id}">${this.esc(s.name)}</option>`).join('');
+            subjectSel.value = keep;
+            subjectSel.onchange = () => { searchEl.value = ''; renderPapers(); };
+            searchEl.oninput = renderPapers;
+            renderPapers();
         }
 
         if (widgetSelect) {
