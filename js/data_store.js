@@ -126,6 +126,19 @@ class DataStore {
         return this._fetch(`/retakes/${encodeURIComponent(userId)}/${encodeURIComponent(paperId)}`, { method: 'DELETE' });
     }
 
+    // What was asked, what the student said and how it was graded. A student
+    // gets their own; a teacher gets any, plus the grader details.
+    getResultAnswers(resultId) {
+        return this._fetch(`/results/${encodeURIComponent(resultId)}/answers`);
+    }
+
+    adjustAnswer(resultId, questionIndex, score, reason) {
+        return this._fetch(`/results/${encodeURIComponent(resultId)}/answers/${questionIndex}`, {
+            method: 'PUT',
+            body: JSON.stringify({ score, reason })
+        });
+    }
+
     getResultsForStudent() {
         return this._fetch('/results/mine');
     }

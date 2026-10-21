@@ -5,10 +5,29 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
+from sqlalchemy import inspect, text
+
 from app.database import Base, engine
 from app.routers import attempts, auth, papers, results, retakes
 
 Base.metadata.create_all(bind=engine)
+
+
+def add_missing_columns():
+    """create_all never alters an existing table, so a database made before a
+    column existed would fail on every query. Add any nullable column the models
+    have and the table lacks. shortcut: add-only, no renames or type changes;
+    move to Alembic when the schema needs more than that."""
+    existing = inspect(engine)
+    with engine.begin() as conn:
+        for table in Base.metadata.sorted_tables:
+            have = {c["name"] for c in existing.get_columns(table.name)}
+            for col in table.columns:
+                if col.name not in have and col.nullable:
+                    conn.execute(text(f'ALTER TABLE {table.name} ADD COLUMN {col.name} {col.type.compile(engine.dialect)}'))
+
+
+add_missing_columns()
 
 # The interactive docs and schema are for development; keep them off a public
 # deployment (set ENABLE_DOCS=1 locally to get them back).

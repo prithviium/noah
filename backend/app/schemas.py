@@ -187,3 +187,25 @@ class PaperAttemptOut(BaseModel):
     paperTitle: str
     attempts: int
     approved: bool
+
+
+class AnswerReviewOut(BaseModel):
+    questionIndex: int
+    questionText: str | None = None
+    transcript: str | None = None
+    feedback: str | None = None
+    topicTag: str
+    status: str
+    score: int
+    maxScore: int
+    # Set only when a teacher changed the grade.
+    originalScore: int | None = None
+    overrideReason: str | None = None
+    # Admin only.
+    grader: str | None = None
+    confidence: float | None = None
+
+
+class AnswerOverride(BaseModel):
+    score: int = Field(ge=0)
+    reason: str = Field(min_length=3, max_length=500)

@@ -1,7 +1,7 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Index, Integer, JSON, String, UniqueConstraint, func
+from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Index, Integer, JSON, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import relationship
 
 from app.database import Base
@@ -116,8 +116,31 @@ class AttemptAnswer(Base):
     max_score = Column(Integer, nullable=False)
     topic_tag = Column(String, nullable=False)
     retry_count = Column(Integer, default=0)
+    # The evidence behind the grade. Null on answers graded before these existed.
+    question_text = Column(Text, nullable=True)
+    transcript = Column(Text, nullable=True)
+    feedback = Column(Text, nullable=True)
+    grader = Column(String, nullable=True)  # "llm" or "keyword"
+    confidence = Column(Float, nullable=True)
+    # A teacher's correction. `score` stays what the grader gave, so the
+    # original is never lost; everything downstream reads final_score.
+    override_score = Column(Integer, nullable=True)
+    override_reason = Column(String, nullable=True)
+    override_at = Column(DateTime, nullable=True)
 
     attempt = relationship("ExamAttempt", back_populates="answers")
+
+    @property
+    def final_score(self) -> int:
+        return self.score if self.override_score is None else self.override_score
+
+    @property
+    def final_status(self) -> str:
+        if self.override_score is None:
+            return self.status
+        if self.override_score >= self.max_score:
+            return "correct"
+        return "partially_correct" if self.override_score > 0 else "incorrect"
 
 
 class RateLimitEvent(Base):

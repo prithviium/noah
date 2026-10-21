@@ -28,6 +28,7 @@ class AppController {
         this.bindWidgetEvents();
         this.bindExamEvents();
         this.bindAdminEvents();
+        this.bindReviewEvents();
         this.bindFileUploadEvents();
 
         this.updateUserAuthHeaderUI();
@@ -853,15 +854,19 @@ class AppController {
                 container.innerHTML = `<p class="rule-row py-5 text-sm text-muted">No oral exams taken yet.</p>`;
             } else {
                 container.innerHTML = results.map(r => `
-                    <div data-reveal class="rule-row flex items-start justify-between gap-4 py-4">
-                        <div class="min-w-0">
-                            <p>${this.esc(r.testTitle)}</p>
-                            <p class="num mt-0.5 text-xs text-muted">${this.esc(this.when(r.date))}</p>
+                    <div data-reveal class="rule-row py-4">
+                        <div class="flex items-start justify-between gap-4">
+                            <div class="min-w-0">
+                                <p>${this.esc(r.testTitle)}</p>
+                                <p class="num mt-0.5 text-xs text-muted">${this.esc(this.when(r.date))}</p>
+                                <button type="button" data-review-result="${this.esc(r.id)}" class="btn btn-outline btn-sm mt-2" aria-expanded="false">Review answers</button>
+                            </div>
+                            <div class="shrink-0 text-right">
+                                <p class="num text-xl ${r.score >= 60 ? 'text-ok' : 'text-muted'}">${this.esc(r.score)}%</p>
+                                <p class="eyebrow">${this.esc(r.status)}</p>
+                            </div>
                         </div>
-                        <div class="shrink-0 text-right">
-                            <p class="num text-xl ${r.score >= 60 ? 'text-ok' : 'text-muted'}">${this.esc(r.score)}%</p>
-                            <p class="eyebrow">${this.esc(r.status)}</p>
-                        </div>
+                        <div id="review-${this.esc(r.id)}" class="hidden"></div>
                     </div>
                 `).join('');
             }
@@ -1456,7 +1461,7 @@ class AppController {
             if (results.length === 0) {
                 tbody.innerHTML = `
                     <tr>
-                        <td colspan="7" class="py-10 text-center text-sm text-muted">No student submissions yet.</td>
+                        <td colspan="8" class="py-10 text-center text-sm text-muted">No student submissions yet.</td>
                     </tr>
                 `;
             } else {
@@ -1470,8 +1475,10 @@ class AppController {
                         <td data-label="Score" class="num py-4 pr-4 ${r.score >= 80 ? 'text-ok' : r.score >= 60 ? 'text-ink' : 'text-muted'}">${this.esc(r.score)}%</td>
                         <td data-label="Status" class="py-4 pr-4"><span class="pill ${r.status === 'Pass' ? 'pill-ok' : 'pill-bad'}">${this.esc(r.status)}</span></td>
                         <td data-label="Struggling topics" class="py-4 pr-4 text-xs text-muted">${this.esc(r.strugglingTopics.join(', ') || 'None')}</td>
-                        <td data-label="Audio clarity" class="py-4 text-xs ${note.includes('FLAGGED') ? 'text-bad' : 'text-muted'}">${this.esc(note)}</td>
-                    </tr>`;
+                        <td data-label="Audio clarity" class="py-4 pr-4 text-xs ${note.includes('FLAGGED') ? 'text-bad' : 'text-muted'}">${this.esc(note)}</td>
+                        <td data-label="" class="py-2 text-right"><button type="button" data-review-result="${this.esc(r.id)}" class="btn btn-outline btn-sm" aria-expanded="false">Review</button></td>
+                    </tr>
+                    <tr id="review-${this.esc(r.id)}" class="hidden border-b border-line"><td colspan="8"></td></tr>`;
                 }).join('');
             }
         }
@@ -1695,6 +1702,84 @@ class AppController {
         for (let i = 0; i < fontBytes.length; i += 0x8000) bin += String.fromCharCode(...fontBytes.subarray(i, i + 0x8000));
         const doc = window.reportPdf.build(window.jspdf.jsPDF, { student, className, insight, topics, fontBase64: btoa(bin) });
         doc.save(`NOAH_report_${student.name.replace(/[^\w]+/g, '_')}_${student.id}.pdf`);
+    }
+
+    // --- Answer review ---
+    // Each result row has a hidden #review-<id> holder. Opening it loads the
+    // graded answers; a teacher also gets a form to adjust each grade.
+    bindReviewEvents() {
+        document.addEventListener('click', (e) => {
+            const open = e.target.closest('[data-review-result]');
+            if (open) return this.toggleReview(open.dataset.reviewResult);
+            const save = e.target.closest('[data-save-override]');
+            if (save) return this.saveOverride(save);
+        });
+    }
+
+    async toggleReview(resultId, forceOpen = false) {
+        const holder = document.getElementById(`review-${resultId}`);
+        const btn = document.querySelector(`[data-review-result="${resultId}"]`);
+        if (!holder) return;
+        const open = forceOpen || holder.classList.contains('hidden');
+        holder.classList.toggle('hidden', !open);
+        if (btn) btn.setAttribute('aria-expanded', String(open));
+        if (!open) return;
+        const target = holder.querySelector('td') || holder;
+        target.innerHTML = '<p class="py-3 text-xs text-muted">Loading answers…</p>';
+        try {
+            const answers = await window.dataStore.getResultAnswers(resultId);
+            target.innerHTML = this.answersHtml(resultId, answers, window.authManager.isAdmin());
+        } catch (err) {
+            target.innerHTML = `<p class="py-3 text-xs text-bad">Could not load answers: ${this.esc(err.message)}</p>`;
+        }
+    }
+
+    answersHtml(resultId, answers, admin) {
+        if (!answers.length) return '<p class="py-3 text-xs text-muted">No answers recorded.</p>';
+        const graders = { llm: 'Gemini', keyword: 'Keyword matcher' };
+        return `<div class="py-2">${answers.map(a => {
+            const adjusted = a.originalScore != null;
+            const said = a.transcript == null
+                ? '<span class="text-muted">Not recorded (graded before answers were saved)</span>'
+                : this.esc(a.transcript.trim()) || '<span class="text-muted">No answer given</span>';
+            return `
+            <div class="rule-row py-3 text-sm">
+                <p class="eyebrow">Question ${a.questionIndex + 1} · ${this.esc(a.topicTag)}</p>
+                <p class="mt-1">${this.esc(a.questionText ?? 'Question text not recorded')}</p>
+                <p class="eyebrow mt-3">${admin ? 'Student said' : 'You said'}</p>
+                <p class="mt-1">${said}</p>
+                ${a.feedback ? `<p class="mt-2 text-xs text-muted">${this.esc(a.feedback)}</p>` : ''}
+                <p class="num mt-2">${this.esc(a.score)} / ${this.esc(a.maxScore)}
+                    <span class="pill ml-2">${this.esc(a.status.replace('_', ' '))}</span>
+                    ${adjusted ? `<span class="pill pill-accent ml-1">Adjusted from ${this.esc(a.originalScore)}</span>` : ''}</p>
+                ${adjusted ? `<p class="mt-1 text-xs text-muted">Reason: ${this.esc(a.overrideReason)}</p>` : ''}
+                ${admin ? `
+                <p class="mt-2 text-xs text-muted">Graded by ${this.esc(graders[a.grader] || 'unknown (before grading was recorded)')}${a.confidence != null ? ` · confidence ${Math.round(a.confidence * 100)}%` : ''}</p>
+                <div class="mt-2 flex flex-wrap items-center gap-2">
+                    <input type="number" min="0" max="${this.esc(a.maxScore)}" value="${this.esc(a.score)}" class="field field-rect w-24" aria-label="New score for question ${a.questionIndex + 1}">
+                    <input type="text" maxlength="500" placeholder="Reason for the change" class="field field-rect min-w-[12rem] flex-1" aria-label="Reason for question ${a.questionIndex + 1}">
+                    <button type="button" data-save-override data-result="${this.esc(resultId)}" data-question="${a.questionIndex}" class="btn btn-outline btn-sm">Adjust</button>
+                </div>` : ''}
+            </div>`;
+        }).join('')}</div>`;
+    }
+
+    async saveOverride(btn) {
+        const [scoreInput, reasonInput] = btn.parentElement.querySelectorAll('input');
+        const reason = reasonInput.value.trim();
+        if (scoreInput.value === '' || reason.length < 3) {
+            alert('Enter the new score and a short reason.');
+            return;
+        }
+        btn.disabled = true;
+        try {
+            await window.dataStore.adjustAnswer(btn.dataset.result, Number(btn.dataset.question), Number(scoreInput.value), reason);
+            await this.renderStaffDashboard();
+            await this.toggleReview(btn.dataset.result, true);
+        } catch (err) {
+            btn.disabled = false;
+            alert(`Could not adjust the grade: ${err.message}`);
+        }
     }
 
     bindAdminEvents() {

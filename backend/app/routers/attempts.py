@@ -11,12 +11,10 @@ from app.database import get_db
 from app.deps import require_student
 from app.grading import evaluate_answer, evaluate_answer_llm
 from app.models import AttemptAnswer, ExamAttempt, Result, RetakeApproval, TestPaper, User
-from app.routers.results import to_out
+from app.routers.results import summarize, to_out
 from app.schemas import AttemptGradeRequest, AttemptOut, AttemptStart, AttemptStatusOut, GradeResult, ResultOut
 
 router = APIRouter(prefix="/api/attempts", tags=["attempts"])
-
-PASS_MARK = 60
 
 _start_lock = threading.Lock()
 
@@ -144,7 +142,9 @@ def grade_question(
         ratelimit.hit(db, f"grade:{student.id}", *GRADE_LIMIT)
 
         # The rubric is read server-side from the DB — never trust a client-supplied one.
-        graded = evaluate_answer_llm(question, payload.transcript) or evaluate_answer(question, payload.transcript)
+        graded = evaluate_answer_llm(question, payload.transcript)
+        grader = "llm" if graded else "keyword"
+        graded = graded or evaluate_answer(question, payload.transcript)
     finally:
         if using_llm:
             _llm_slots.release()
@@ -157,6 +157,11 @@ def grade_question(
         max_score=graded["maxScore"],
         topic_tag=graded["topicTag"],
         retry_count=payload.retryCount,
+        question_text=question.get("text"),
+        transcript=payload.transcript,
+        feedback=graded["feedback"],
+        grader=grader,
+        confidence=graded["confidence"],
     ))
     try:
         db.commit()
@@ -183,19 +188,6 @@ def finish_attempt(attempt_id: str, db: Session = Depends(get_db), student: User
     if len(answers) < attempt.question_count:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Answer every question before finishing")
 
-    total = sum(a.score for a in answers)
-    max_total = sum(a.max_score for a in answers)
-    score_pct = int(total * 100 / max(max_total, 1) + 0.5)
-
-    correct = sum(1 for a in answers if a.status == "correct")
-    partial = sum(1 for a in answers if a.status == "partially_correct")
-    wrong = len(answers) - correct - partial
-
-    topics: list[str] = []
-    for a in sorted(answers, key=lambda x: x.question_index):
-        if a.status != "correct" and a.topic_tag not in topics:
-            topics.append(a.topic_tag)
-
     # The retry counts come from the client and only colour this soft note;
     # they never touch the score.
     total_retries = sum(a.retry_count or 0 for a in answers)
@@ -214,14 +206,9 @@ def finish_attempt(attempt_id: str, db: Session = Depends(get_db), student: User
         subject_id=attempt.subject_id,
         test_title=attempt.paper_title,
         date=datetime.utcnow().strftime("%Y-%m-%d %H:%M"),
-        score=score_pct,
         max_score=100,
-        correct_count=correct,
-        partial_count=partial,
-        wrong_count=wrong,
-        struggling_topics=topics,
         pronunciation_note=note,
-        status="Pass" if score_pct >= PASS_MARK else "Needs Review",
+        **summarize(answers),
     )
     db.add(result)
     db.flush()

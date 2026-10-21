@@ -77,3 +77,31 @@ def test_vercel_json_csp_matches_the_app():
     cfg = json.loads((Path(__file__).resolve().parents[2] / "vercel.json").read_text())
     csp = next(h["value"] for h in cfg["headers"][0]["headers"] if h["key"] == "Content-Security-Policy")
     assert csp == SECURITY_HEADERS["Content-Security-Policy"]
+
+
+def test_answers_are_recorded_and_a_teacher_can_adjust_a_grade():
+    h, pid = student(7), paper()
+    a = client.post("/api/attempts", headers=h, json={"paperId": pid}).json()["attemptId"]
+    grade(h, a, 0, "a cell is the unit of life")
+    grade(h, a, 1, "no idea at all really")
+    result = client.post(f"/api/attempts/{a}/finish", headers=h).json()
+    rid = result["id"]
+
+    answers = client.get(f"/api/results/{rid}/answers", headers=ADMIN).json()
+    assert [x["transcript"] for x in answers] == ["a cell is the unit of life", "no idea at all really"]
+    assert answers[0]["grader"] == "keyword" and answers[0]["questionText"] == "q0"
+    mine = client.get(f"/api/results/{rid}/answers", headers=h).json()
+    assert mine[0]["grader"] is None and mine[0]["confidence"] is None  # teacher-only
+
+    assert client.get(f"/api/results/{rid}/answers", headers=student(8)).status_code == 404
+    url = f"/api/results/{rid}/answers/1"
+    assert client.put(url, headers=h, json={"score": 10, "reason": "mine"}).status_code == 403
+    assert client.put(url, headers=ADMIN, json={"score": 99, "reason": "too high"}).status_code == 400
+    assert client.put(url, headers=ADMIN, json={"score": 10}).status_code == 422  # a reason is required
+
+    before = answers[1]["score"]
+    adjusted = client.put(url, headers=ADMIN, json={"score": 10, "reason": "Speech-to-text misheard the answer"}).json()
+    assert (result["score"], adjusted["score"], adjusted["correctCount"]) == (25, 75, 1)
+    second = client.get(f"/api/results/{rid}/answers", headers=ADMIN).json()[1]
+    assert second["originalScore"] == before and second["score"] == 10 and second["status"] == "correct"
+    assert client.get("/api/results/mine", headers=h).json()[0]["score"] == adjusted["score"]
