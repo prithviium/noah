@@ -277,3 +277,38 @@ def test_teacher_can_reset_a_forgotten_password_and_the_student_then_picks_their
     again = client.post("/api/auth/login", json={"email": me["email"], "password": "brandnew-pass1"}).json()
     assert again["user"]["mustChangePassword"] is False
     assert any(e["action"] == "reset a password" for e in client.get("/api/audit", headers=ADMIN).json())
+
+
+def test_paper_analytics_csv_export_and_total():
+    import csv, io
+    pid = paper(2)
+    for n, said in ((1, "a cell is the unit of life"), (2, "no idea at all really")):
+        h = student(n)
+        a = client.post("/api/attempts", headers=h, json={"paperId": pid}).json()["attemptId"]
+        grade(h, a, 0, said), grade(h, a, 1, said)
+        client.post(f"/api/attempts/{a}/finish", headers=h)
+
+    stats = client.get(f"/api/analytics/papers/{pid}", headers=ADMIN).json()
+    assert stats["sittings"] == 2 and stats["paperTitle"] == "P" and len(stats["questions"]) == 2
+    q0 = stats["questions"][0]
+    assert q0["answers"] == 2 and q0["partial"] == 1 and q0["incorrect"] == 1 and q0["averagePercent"] == 25
+    assert client.get(f"/api/analytics/papers/{pid}", headers=student(1)).status_code == 403
+    assert client.get("/api/analytics/papers/nope", headers=ADMIN).status_code == 404
+    empty = client.get(f"/api/analytics/papers/{paper(1)}", headers=ADMIN).json()
+    assert empty["sittings"] == 0 and empty["averagePercent"] is None
+
+    total = client.get("/api/results/total", headers=ADMIN).json()
+    assert total["total"] >= 2 and total["shown"] == min(total["total"], 2000)
+    assert client.get("/api/results/total", headers=student(1)).status_code == 403
+
+    res = client.get("/api/results/export.csv", headers=ADMIN)
+    assert res.headers["content-type"].startswith("text/csv") and "attachment" in res.headers["content-disposition"]
+    rows = list(csv.reader(io.StringIO(res.text)))
+    assert rows[0][0] == "Student ID" and len(rows) - 1 == total["total"]
+    assert client.get("/api/results/export.csv", headers=student(1)).status_code == 403
+
+
+def test_csv_cells_that_look_like_formulas_are_defused():
+    from app.routers.results import _cell
+    assert _cell("=HYPERLINK(1)") == "'=HYPERLINK(1)" and _cell("+1") == "'+1" and _cell("@x") == "'@x"
+    assert _cell("Alex") == "Alex" and _cell(None) == "" and _cell(85) == "85"

@@ -1467,6 +1467,12 @@ class AppController {
             owner ? window.dataStore.getTeachers() : []
         ]);
         this.renderTeachersAndActivity(owner, teachers, audit);
+        this.renderAnalyticsPicker(papers);
+        window.dataStore.getResultsTotal().then(({ total, shown }) => {
+            const note = document.getElementById('resultsTruncatedNotice');
+            note.textContent = `Showing the newest ${shown} of ${total} results. Export (CSV) has all of them.`;
+            note.classList.toggle('hidden', total <= shown);
+        }).catch(() => {});
 
         const totalTests = results.length;
         const avgScore = totalTests > 0 ? Math.round(results.reduce((acc, r) => acc + r.score, 0) / totalTests) : 0;
@@ -1531,6 +1537,58 @@ class AppController {
                 }).join('');
             }
         }
+    }
+
+    renderAnalyticsPicker(papers) {
+        const select = document.getElementById('analyticsPaperSelect');
+        const keep = select.value;
+        select.innerHTML = papers.length
+            ? papers.map(p => `<option value="${this.esc(p.id)}">${this.esc(p.title)} · ${this.esc(p.gradeLevel)}</option>`).join('')
+            : '<option value="">No papers yet</option>';
+        if (papers.some(p => p.id === keep)) select.value = keep;
+        this.loadAnalytics(select.value);
+    }
+
+    async loadAnalytics(paperId) {
+        const body = document.getElementById('analyticsBody');
+        if (!paperId) {
+            body.innerHTML = '<p class="text-sm text-muted">Upload a paper to see how students do on it.</p>';
+            return;
+        }
+        try {
+            const data = await window.dataStore.getAnalytics(paperId);
+            if (document.getElementById('analyticsPaperSelect').value !== paperId) return; // picked another meanwhile
+            body.innerHTML = this.analyticsHtml(data);
+        } catch (err) {
+            body.innerHTML = `<p class="text-sm text-bad">Could not load analytics: ${this.esc(err.message)}</p>`;
+        }
+    }
+
+    analyticsHtml(d) {
+        if (!d.sittings) return '<p class="text-sm text-muted">No one has finished this paper yet.</p>';
+        const bar = pct => `<span class="inline-block h-1.5 w-24 overflow-hidden rounded-full bg-line align-middle"><span class="block h-full" style="width:${pct}%;background:${this.scoreColor(pct)}"></span></span>`;
+        return `
+            <p class="mb-4 text-sm text-muted">${this.esc(d.sittings)} finished ${d.sittings === 1 ? 'sitting' : 'sittings'} · class average <span class="text-ink">${this.esc(d.averagePercent ?? 0)}%</span>.
+                Teacher-adjusted grades are included.</p>
+            <div class="relative overflow-x-auto">
+                <table class="w-full text-left text-sm md:min-w-[640px]">
+                    <thead><tr class="border-b border-line">
+                        <th class="eyebrow py-3 pr-4">Question</th><th class="eyebrow py-3 pr-4">Topic</th>
+                        <th class="eyebrow py-3 pr-4">Average</th><th class="eyebrow py-3 pr-4">Right / Part / Wrong</th>
+                    </tr></thead>
+                    <tbody>${d.questions.map(q => `
+                        <tr class="border-b border-line align-top">
+                            <td class="max-w-[28rem] py-3 pr-4"><span class="num text-muted">${q.index + 1}.</span> ${this.esc(q.text ?? 'Question text not recorded')}</td>
+                            <td class="py-3 pr-4 text-xs text-muted">${this.esc(q.topicTag)}</td>
+                            <td class="num whitespace-nowrap py-3 pr-4">${q.answers ? `${bar(q.averagePercent)} ${this.esc(q.averagePercent)}%` : '<span class="text-muted">—</span>'}
+                                ${q.answers >= 3 && q.averagePercent < 50 ? '<span class="pill pill-accent ml-1">Low scores</span>' : ''}</td>
+                            <td class="num whitespace-nowrap py-3 pr-4 text-muted">${this.esc(q.correct)} / ${this.esc(q.partial)} / ${this.esc(q.incorrect)}${q.timedOut ? ` · ${this.esc(q.timedOut)} timed out` : ''}</td>
+                        </tr>`).join('')}</tbody>
+                </table>
+            </div>
+            <h4 class="eyebrow mb-2 mt-6">Weakest topics first</h4>
+            <div class="flex flex-wrap gap-2">${d.topics.map(t => `<span class="pill">${this.esc(t.topicTag)} · ${this.esc(t.averagePercent)}%</span>`).join('')}</div>
+            <p class="mt-4 text-xs text-muted">A question most students get wrong may mean the answer key is too narrow. Open a few answers in Student submissions before blaming the class.</p>`;
     }
 
     renderTeachersAndActivity(owner, teachers, audit) {
@@ -1917,6 +1975,20 @@ class AppController {
     }
 
     bindAdminEvents() {
+        const analyticsSelect = document.getElementById('analyticsPaperSelect');
+        if (analyticsSelect) analyticsSelect.addEventListener('change', () => this.loadAnalytics(analyticsSelect.value));
+        const exportBtn = document.getElementById('exportResultsBtn');
+        if (exportBtn) {
+            exportBtn.addEventListener('click', async () => {
+                exportBtn.disabled = true;
+                try {
+                    await window.dataStore.downloadResultsCsv();
+                } catch (err) {
+                    alert(err.message);
+                }
+                exportBtn.disabled = false;
+            });
+        }
         const addTeacherForm = document.getElementById('addTeacherForm');
         if (addTeacherForm) {
             addTeacherForm.addEventListener('submit', async (e) => {

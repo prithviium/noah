@@ -3,7 +3,7 @@
 NOAH is an AI oral examiner. It asks questions aloud, listens to the student's spoken answer, and grades it on the server against a rubric the student never sees.
 
 - **Students** sit an exam in full screen: NOAH reads each question, then listens for 60 seconds (or until the student presses *Next question*). Answers can also be typed.
-- **Teachers** upload a test paper as a PDF or photo, review every student's result.
+- **Teachers** upload a test paper as a PDF or photo, review every student's result, see question-by-question and topic-by-topic class performance, and export all results as CSV.
 - **Results are computed on the server** from the answers it graded itself, so a score cannot be forged from the browser.
 
 A live 3D particle swarm shows whether NOAH is asking, listening or speaking.

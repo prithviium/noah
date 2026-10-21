@@ -1,7 +1,9 @@
+import csv
+import io
 import secrets
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
@@ -9,12 +11,15 @@ from app import audit
 from app.database import get_db
 from app.deps import get_current_principal, require_admin, require_student, Principal
 from app.models import AttemptAnswer, AttemptEvent, ExamAttempt, Result, RetakeApproval, User
-from app.schemas import AnswerOverride, AnswerReviewOut, AttemptEventOut, ResultOut, StudentOut, TemporaryPasswordOut
+from app.schemas import AnswerOverride, AnswerReviewOut, AttemptEventOut, ResultOut, ResultsTotal, StudentOut, TemporaryPasswordOut
 from app.security import hash_password
 
 router = APIRouter(prefix="/api/results", tags=["results"])
 
 PASS_MARK = 60
+# shortcut: the dashboard loads this many newest results; /total tells it when
+# there are more and the CSV export has them all. Page by class when a school outgrows it.
+LIST_LIMIT = 2000
 
 # Results are read-only over the API on purpose. The only way one comes into
 # existence is routers/attempts.py finishing an attempt, which computes it from
@@ -68,8 +73,7 @@ def to_out(r: Result, fallback_graded: bool = False, integrity_flags: int = 0) -
 
 @router.get("", response_model=list[ResultOut])
 def list_all_results(db: Session = Depends(get_db), _: Principal = Depends(require_admin)):
-    # shortcut: newest 2000 only, upgrade to paging by class when a school outgrows it
-    results = db.query(Result).order_by(Result.created_at.desc()).limit(2000).all()
+    results = db.query(Result).order_by(Result.created_at.desc()).limit(LIST_LIMIT).all()
     flagged = {
         rid for (rid,) in db.query(ExamAttempt.result_id)
         .join(AttemptAnswer, AttemptAnswer.attempt_id == ExamAttempt.id)
@@ -83,6 +87,39 @@ def list_all_results(db: Session = Depends(get_db), _: Principal = Depends(requi
         .all()
     )
     return [to_out(r, r.id in flagged, flags.get(r.id, 0)) for r in results]
+
+
+@router.get("/total", response_model=ResultsTotal)
+def results_total(db: Session = Depends(get_db), _: Principal = Depends(require_admin)):
+    total = db.query(func.count(Result.id)).scalar()
+    return ResultsTotal(total=total, shown=min(total, LIST_LIMIT))
+
+
+def _cell(value) -> str:
+    """A spreadsheet runs text that starts with = + - or @ as a formula, and
+    names and notes here are typed by students; a leading quote defuses it."""
+    text = str(value if value is not None else "")
+    return "'" + text if text[:1] in ("=", "+", "-", "@", "\t", "\r") else text
+
+
+@router.get("/export.csv")
+def export_results(db: Session = Depends(get_db), _: Principal = Depends(require_admin)):
+    """Every result, not just the newest shown on the dashboard.
+    shortcut: built in memory, stream it if a school reaches hundreds of thousands of rows."""
+    out = io.StringIO()
+    writer = csv.writer(out)
+    writer.writerow(["Student ID", "Name", "Class", "Test", "Date (UTC)", "Score %", "Status",
+                     "Correct", "Partial", "Wrong", "Struggling topics", "Speech recognition"])
+    for r in db.query(Result).order_by(Result.created_at.desc()):
+        writer.writerow([_cell(v) for v in (
+            r.student_id, r.student_name, r.grade_level, r.test_title, r.created_at.strftime("%Y-%m-%d %H:%M"),
+            r.score, r.status, r.correct_count, r.partial_count, r.wrong_count,
+            "; ".join(r.struggling_topics or []), r.pronunciation_note)])
+    return Response(
+        out.getvalue(),
+        media_type="text/csv",
+        headers={"Content-Disposition": 'attachment; filename="noah-results.csv"'},
+    )
 
 
 @router.get("/mine", response_model=list[ResultOut])

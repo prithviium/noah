@@ -293,7 +293,11 @@
 
             <!-- Submissions table -->
             <section class="panel mt-16 p-6 sm:p-8">
-                <h3 class="mb-4 text-lg">Student submissions</h3>
+                <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+                    <h3 class="text-lg">Student submissions</h3>
+                    <button type="button" id="exportResultsBtn" class="btn btn-outline btn-sm">Export all (CSV)</button>
+                </div>
+                <p id="resultsTruncatedNotice" class="mb-4 hidden text-sm text-muted"></p>
                 <div class="relative overflow-x-auto">
                     <table class="stack-table w-full text-left text-sm md:min-w-[760px]">
                         <thead>
@@ -311,6 +315,15 @@
                         <tbody id="staffResultsTbody"></tbody>
                     </table>
                 </div>
+            </section>
+
+            <!-- How the class did, question by question -->
+            <section class="panel mt-16 p-6 sm:p-8">
+                <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
+                    <h3 class="text-lg">Class analytics</h3>
+                    <select id="analyticsPaperSelect" class="field field-rect max-w-xs" aria-label="Paper to analyse"></select>
+                </div>
+                <div id="analyticsBody"></div>
             </section>
 
             <!-- Teachers (owner only) and who did what -->

@@ -279,3 +279,34 @@ class PasswordChange(BaseModel):
 
 class TemporaryPasswordOut(BaseModel):
     temporaryPassword: str
+
+
+class QuestionStat(BaseModel):
+    index: int
+    text: str | None = None
+    topicTag: str
+    answers: int
+    averagePercent: int
+    correct: int
+    partial: int
+    incorrect: int
+    timedOut: int
+
+
+class TopicStat(BaseModel):
+    topicTag: str
+    answers: int
+    averagePercent: int
+
+
+class PaperAnalyticsOut(BaseModel):
+    paperTitle: str
+    sittings: int
+    averagePercent: int | None = None
+    questions: list[QuestionStat]
+    topics: list[TopicStat]
+
+
+class ResultsTotal(BaseModel):
+    total: int
+    shown: int

@@ -142,6 +142,27 @@ class DataStore {
         return this._fetch('/audit');
     }
 
+    getAnalytics(paperId) {
+        return this._fetch(`/analytics/papers/${encodeURIComponent(paperId)}`);
+    }
+
+    getResultsTotal() {
+        return this._fetch('/results/total');
+    }
+
+    // The export needs the sign-in token, so a plain link won't do: fetch it
+    // and hand the browser the file.
+    async downloadResultsCsv() {
+        const res = await fetch('/api/results/export.csv', { headers: { Authorization: `Bearer ${this.getToken()}` } });
+        if (!res.ok) throw new Error('Could not export the results');
+        const url = URL.createObjectURL(await res.blob());
+        const link = Object.assign(document.createElement('a'), { href: url, download: 'noah-results.csv' });
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        URL.revokeObjectURL(url);
+    }
+
     getStudents() {
         return this._fetch('/results/students');
     }
