@@ -97,6 +97,14 @@ class DataStore {
         });
     }
 
+    // Tells the teacher something happened during the sitting. Never blocks the exam.
+    logExamEvent(attemptId, kind, questionIndex) {
+        return this._fetch(`/attempts/${attemptId}/events`, {
+            method: 'POST',
+            body: JSON.stringify({ kind, questionIndex })
+        });
+    }
+
     finishAttempt(attemptId) {
         return this._fetch(`/attempts/${attemptId}/finish`, { method: 'POST' });
     }
@@ -130,6 +138,10 @@ class DataStore {
     // gets their own; a teacher gets any, plus the grader details.
     getResultAnswers(resultId) {
         return this._fetch(`/results/${encodeURIComponent(resultId)}/answers`);
+    }
+
+    getResultEvents(resultId) {
+        return this._fetch(`/results/${encodeURIComponent(resultId)}/events`);
     }
 
     adjustAnswer(resultId, questionIndex, score, reason) {

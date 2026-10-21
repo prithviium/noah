@@ -10,7 +10,16 @@ client = TestClient(app)
 ADMIN = {"Authorization": "Bearer " + client.post("/api/auth/admin-login", json={"passkey": "a" * 20}).json()["token"]}
 
 
+_students = {}  # signups are rate limited to 10 an hour, so reuse accounts across tests
+
+
 def student(n):
+    if n not in _students:
+        _students[n] = _signup(n)
+    return _students[n]
+
+
+def _signup(n):
     r = client.post("/api/auth/signup", json=dict(
         email=f"s{n}@x.com", password="password1", student_name=f"S{n}", student_id=str(n), grade_level="Class 5"))
     assert r.status_code == 200, r.text
@@ -129,7 +138,7 @@ def test_gemini_failure_is_retried_then_flagged_as_fallback(monkeypatch):
 
 
 def test_clarity_note_comes_from_recogniser_confidence_not_retries():
-    h, pid = student(10), paper()
+    h, pid = student(1), paper()
     a = client.post("/api/attempts", headers=h, json={"paperId": pid}).json()["attemptId"]
     spoken = lambda i, conf: client.post(f"/api/attempts/{a}/questions/{i}/grade", headers=h,
                                          json={"transcript": "a cell is the unit of life", "retryCount": 9, "sttConfidence": conf})
@@ -143,7 +152,47 @@ def test_clarity_note_comes_from_recogniser_confidence_not_retries():
     assert admin_view[0]["sttConfidence"] == 0.4
     assert client.get(f"/api/results/{result['id']}/answers", headers=h).json()[0]["sttConfidence"] is None
 
-    typed = student(11)
+    typed = student(2)
     b = client.post("/api/attempts", headers=typed, json={"paperId": pid}).json()["attemptId"]
     grade(typed, b, 0), grade(typed, b, 1)
     assert "No spoken answers" in client.post(f"/api/attempts/{b}/finish", headers=typed).json()["pronunciationNote"]
+
+
+def test_expired_attempt_stops_grading_and_finishes_with_blanks_scored_zero():
+    from datetime import datetime, timedelta
+    from app.database import SessionLocal
+    from app.models import ExamAttempt
+
+    h, pid = student(3), paper()
+    a = client.post("/api/attempts", headers=h, json={"paperId": pid}).json()["attemptId"]
+    assert grade(h, a, 0).status_code == 200
+    assert client.post(f"/api/attempts/{a}/finish", headers=h).status_code == 400  # not out of time yet
+
+    with SessionLocal() as db:  # pretend the sitting began two hours ago
+        db.get(ExamAttempt, a).created_at = datetime.utcnow() - timedelta(hours=2)
+        db.commit()
+    assert grade(h, a, 1).status_code == 409
+    result = client.post(f"/api/attempts/{a}/finish", headers=h).json()
+    answers = client.get(f"/api/results/{result['id']}/answers", headers=ADMIN).json()
+    assert [x["score"] for x in answers][1] == 0 and answers[1]["transcript"] == ""
+    assert client.get(f"/api/results/{result['id']}/answers", headers=ADMIN).json()[1]["grader"] == "timeout"
+
+
+def test_integrity_events_are_logged_for_teachers_only_and_counted():
+    h, pid = student(4), paper(1)
+    a = client.post("/api/attempts", headers=h, json={"paperId": pid}).json()["attemptId"]
+    url = f"/api/attempts/{a}/events"
+    assert client.post(url, headers=h, json={"kind": "paste", "questionIndex": 0}).status_code == 204
+    assert client.post(url, headers=h, json={"kind": "tab_hidden"}).status_code == 204
+    assert client.post(url, headers=h, json={"kind": "made_up"}).status_code == 422
+    assert client.post(url, headers=ADMIN, json={"kind": "paste"}).status_code == 403
+    assert client.post(f"/api/attempts/{a}/events", headers=student(7), json={"kind": "paste"}).status_code == 404
+
+    grade(h, a, 0)
+    rid = client.post(f"/api/attempts/{a}/finish", headers=h).json()["id"]
+    assert client.post(url, headers=h, json={"kind": "paste"}).status_code == 204  # ignored once finished
+    assert [e["kind"] for e in client.get(f"/api/results/{rid}/events", headers=ADMIN).json()] == ["paste", "tab_hidden"]
+    assert client.get(f"/api/results/{rid}/events", headers=h).status_code == 403
+    listed = [r for r in client.get("/api/results", headers=ADMIN).json() if r["id"] == rid][0]
+    assert listed["integrityFlags"] == 2
+    assert client.get("/api/results/mine", headers=h).json()[0]["integrityFlags"] == 0

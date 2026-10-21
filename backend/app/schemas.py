@@ -1,3 +1,5 @@
+from typing import Literal
+
 from pydantic import BaseModel, EmailStr, Field, field_validator
 
 
@@ -156,6 +158,8 @@ class ResultOut(BaseModel):
     status: str
     # Some answers were graded by the keyword matcher because Gemini failed.
     fallbackGraded: bool = False
+    # How many things the exam page flagged during the sitting (teachers only).
+    integrityFlags: int = 0
 
     class Config:
         from_attributes = True
@@ -214,3 +218,14 @@ class AnswerReviewOut(BaseModel):
 class AnswerOverride(BaseModel):
     score: int = Field(ge=0)
     reason: str = Field(min_length=3, max_length=500)
+
+
+class AttemptEventIn(BaseModel):
+    kind: Literal["fullscreen_exit", "tab_hidden", "paste"]
+    questionIndex: int | None = Field(default=None, ge=0, le=1000)
+
+
+class AttemptEventOut(BaseModel):
+    kind: str
+    questionIndex: int | None = None
+    at: str

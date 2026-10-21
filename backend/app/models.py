@@ -87,6 +87,7 @@ class ExamAttempt(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
 
     answers = relationship("AttemptAnswer", back_populates="attempt", cascade="all, delete-orphan")
+    events = relationship("AttemptEvent", cascade="all, delete-orphan")
 
 
 class RetakeApproval(Base):
@@ -142,6 +143,19 @@ class AttemptAnswer(Base):
         if self.override_score >= self.max_score:
             return "correct"
         return "partially_correct" if self.override_score > 0 else "incorrect"
+
+
+class AttemptEvent(Base):
+    """Something the exam page noticed during a sitting (left full screen,
+    switched tab, pasted). Client-reported, so it is a flag for a teacher to
+    weigh, never a penalty."""
+    __tablename__ = "attempt_events"
+
+    id = Column(String, primary_key=True, default=gen_id)
+    attempt_id = Column(String, ForeignKey("exam_attempts.id"), nullable=False, index=True)
+    kind = Column(String, nullable=False)
+    question_index = Column(Integer, nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow)
 
 
 class RateLimitEvent(Base):

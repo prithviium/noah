@@ -1,7 +1,8 @@
 import threading
-from datetime import datetime
+from datetime import datetime, timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -10,13 +11,22 @@ from app.config import settings
 from app.database import get_db
 from app.deps import require_student
 from app.grading import evaluate_answer, evaluate_answer_llm
-from app.models import AttemptAnswer, ExamAttempt, Result, RetakeApproval, TestPaper, User
+from app.models import AttemptAnswer, AttemptEvent, ExamAttempt, Result, RetakeApproval, TestPaper, User
 from app.routers.results import summarize, to_out
-from app.schemas import AttemptGradeRequest, AttemptOut, AttemptStart, AttemptStatusOut, GradeResult, ResultOut
+from app.schemas import AttemptEventIn, AttemptGradeRequest, AttemptOut, AttemptStart, AttemptStatusOut, GradeResult, ResultOut
 
 router = APIRouter(prefix="/api/attempts", tags=["attempts"])
 
 _start_lock = threading.Lock()
+
+# A sitting must be finished within this long per question (the on-screen
+# answer window is 60s, so this is generous): it ends an abandoned sitting
+# from being picked up days later. shortcut: derived from the question count
+# because the upload form hardcodes duration_minutes to 10; use the paper's
+# duration once teachers can set it.
+SECONDS_PER_QUESTION = 180
+# Caps the integrity log so a misbehaving page can't fill the table.
+MAX_EVENTS_PER_ATTEMPT = 200
 
 # Per student. Grading calls the (paid) LLM, so both are capped; the limits
 # sit well above real use — an exam grades each question once, and
@@ -37,6 +47,10 @@ def _own_attempt(db: Session, attempt_id: str, student: User) -> ExamAttempt:
     if attempt is None or attempt.student_user_id != student.id:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Attempt not found")
     return attempt
+
+
+def _expired(attempt: ExamAttempt) -> bool:
+    return datetime.utcnow() > attempt.created_at + timedelta(seconds=attempt.question_count * SECONDS_PER_QUESTION)
 
 
 @router.get("/mine", response_model=AttemptStatusOut)
@@ -115,6 +129,8 @@ def grade_question(
     attempt = _own_attempt(db, attempt_id, student)
     if attempt.result_id:
         raise HTTPException(status.HTTP_409_CONFLICT, "This attempt is already finished")
+    if _expired(attempt):
+        raise HTTPException(status.HTTP_409_CONFLICT, "Time for this attempt has run out")
     if question_index < 0 or question_index >= attempt.question_count:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Question index out of range")
     if any(a.question_index == question_index for a in attempt.answers):
@@ -191,9 +207,26 @@ def finish_attempt(attempt_id: str, db: Session = Depends(get_db), student: User
     if attempt.result_id:
         return to_out(db.get(Result, attempt.result_id))
 
+    if len(attempt.answers) < attempt.question_count:
+        if not _expired(attempt):
+            raise HTTPException(status.HTTP_400_BAD_REQUEST, "Answer every question before finishing")
+        # Time is up: whatever was never answered scores zero, so a sitting
+        # that was left open can still be closed but never keeps accepting answers.
+        paper = db.get(TestPaper, attempt.paper_id)
+        done = {a.question_index for a in attempt.answers}
+        for i in range(attempt.question_count):
+            if i in done:
+                continue
+            q = paper.questions[i] if paper and i < len(paper.questions) else {}
+            db.add(AttemptAnswer(
+                attempt_id=attempt.id, question_index=i, status="incorrect", score=0,
+                max_score=q.get("points") or 10, topic_tag=q.get("topicTag") or "General Knowledge",
+                question_text=q.get("text"), transcript="", feedback="Time ran out before this question was answered.",
+                grader="timeout",
+            ))
+        db.flush()
+        db.expire(attempt, ["answers"])
     answers = attempt.answers
-    if len(answers) < attempt.question_count:
-        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Answer every question before finishing")
 
     # How well the browser's speech recogniser understood the spoken answers.
     # Client-reported and it only colours this note; it never touches a score.
@@ -229,3 +262,16 @@ def finish_attempt(attempt_id: str, db: Session = Depends(get_db), student: User
     db.commit()
     db.refresh(result)
     return to_out(result)
+
+
+@router.post("/{attempt_id}/events", status_code=status.HTTP_204_NO_CONTENT)
+def log_event(attempt_id: str, payload: AttemptEventIn, db: Session = Depends(get_db), student: User = Depends(require_student)):
+    """The exam page reports something a teacher may want to know about."""
+    attempt = _own_attempt(db, attempt_id, student)
+    if attempt.result_id:
+        return
+    logged = db.query(func.count(AttemptEvent.id)).filter(AttemptEvent.attempt_id == attempt.id).scalar()
+    if logged >= MAX_EVENTS_PER_ATTEMPT:
+        return
+    db.add(AttemptEvent(attempt_id=attempt.id, kind=payload.kind, question_index=payload.questionIndex))
+    db.commit()

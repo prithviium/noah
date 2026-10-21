@@ -1,12 +1,13 @@
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.deps import get_current_principal, require_admin, require_student, Principal
-from app.models import AttemptAnswer, ExamAttempt, Result, User
-from app.schemas import AnswerOverride, AnswerReviewOut, ResultOut, StudentOut
+from app.models import AttemptAnswer, AttemptEvent, ExamAttempt, Result, User
+from app.schemas import AnswerOverride, AnswerReviewOut, AttemptEventOut, ResultOut, StudentOut
 
 router = APIRouter(prefix="/api/results", tags=["results"])
 
@@ -39,7 +40,7 @@ def summarize(answers: list[AttemptAnswer]) -> dict:
     )
 
 
-def to_out(r: Result, fallback_graded: bool = False) -> ResultOut:
+def to_out(r: Result, fallback_graded: bool = False, integrity_flags: int = 0) -> ResultOut:
     return ResultOut(
         id=r.id,
         studentId=r.student_id,
@@ -58,6 +59,7 @@ def to_out(r: Result, fallback_graded: bool = False) -> ResultOut:
         pronunciationNote=r.pronunciation_note,
         status=r.status,
         fallbackGraded=fallback_graded,
+        integrityFlags=integrity_flags,
     )
 
 
@@ -70,7 +72,14 @@ def list_all_results(db: Session = Depends(get_db), _: Principal = Depends(requi
         .join(AttemptAnswer, AttemptAnswer.attempt_id == ExamAttempt.id)
         .filter(AttemptAnswer.grader == "fallback", ExamAttempt.result_id.isnot(None))
     }
-    return [to_out(r, r.id in flagged) for r in results]
+    flags = dict(
+        db.query(ExamAttempt.result_id, func.count(AttemptEvent.id))
+        .join(AttemptEvent, AttemptEvent.attempt_id == ExamAttempt.id)
+        .filter(ExamAttempt.result_id.isnot(None))
+        .group_by(ExamAttempt.result_id)
+        .all()
+    )
+    return [to_out(r, r.id in flagged, flags.get(r.id, 0)) for r in results]
 
 
 @router.get("/mine", response_model=list[ResultOut])
@@ -127,6 +136,16 @@ def result_answers(result_id: str, db: Session = Depends(get_db), principal: Pri
     sees their own; the grader and its confidence are for teachers."""
     attempt = _attempt_for(db, result_id, principal)
     return [_review(a, principal.role == "admin") for a in sorted(attempt.answers, key=lambda x: x.question_index)]
+
+
+@router.get("/{result_id}/events", response_model=list[AttemptEventOut])
+def result_events(result_id: str, db: Session = Depends(get_db), principal: Principal = Depends(require_admin)):
+    """What the exam page flagged during the sitting: flags to weigh, not proof."""
+    attempt = _attempt_for(db, result_id, principal)
+    return [
+        AttemptEventOut(kind=e.kind, questionIndex=e.question_index, at=e.created_at.strftime("%Y-%m-%dT%H:%M:%SZ"))
+        for e in sorted(attempt.events, key=lambda e: e.created_at)
+    ]
 
 
 @router.put("/{result_id}/answers/{question_index}", response_model=ResultOut)

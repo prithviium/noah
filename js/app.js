@@ -1397,11 +1397,19 @@ class AppController {
         const onFullscreenChange = () => {
             const inFullscreen = !!(document.fullscreenElement || document.webkitFullscreenElement);
             const s = this.examSession;
-            this.showFullscreenGate(s.active && s.fullscreenRequired && !inFullscreen);
+            const left = s.active && s.fullscreenRequired && !inFullscreen;
+            this.showFullscreenGate(left);
+            if (left) this.reportExamEvent('fullscreen_exit');
         };
         document.addEventListener('fullscreenchange', onFullscreenChange);
         document.addEventListener('webkitfullscreenchange', onFullscreenChange);
         document.getElementById('kioskReturnFullscreenBtn').addEventListener('click', () => this.requestExamFullscreen());
+
+        // These only flag things for the teacher to weigh; none of them changes a score.
+        document.addEventListener('visibilitychange', () => {
+            if (document.hidden) this.reportExamEvent('tab_hidden');
+        });
+        document.getElementById('kioskTextInput').addEventListener('paste', () => this.reportExamEvent('paste'));
 
         // Refreshing or closing the tab mid-test would abandon the attempt.
         window.addEventListener('beforeunload', (e) => {
@@ -1475,7 +1483,7 @@ class AppController {
                         <td data-label="Test" class="py-4 pr-4">${this.esc(r.testTitle)}</td>
                         <td data-label="Date" class="num whitespace-nowrap py-4 pr-4 text-muted">${this.esc(this.when(r.date))}</td>
                         <td data-label="Score" class="num py-4 pr-4 ${r.score >= 80 ? 'text-ok' : r.score >= 60 ? 'text-ink' : 'text-muted'}">${this.esc(r.score)}%</td>
-                        <td data-label="Status" class="py-4 pr-4"><span class="pill ${r.status === 'Pass' ? 'pill-ok' : 'pill-bad'}">${this.esc(r.status)}</span>${r.fallbackGraded ? '<span class="pill pill-accent ml-1">Check grading</span>' : ''}</td>
+                        <td data-label="Status" class="py-4 pr-4"><span class="pill ${r.status === 'Pass' ? 'pill-ok' : 'pill-bad'}">${this.esc(r.status)}</span>${r.fallbackGraded ? '<span class="pill pill-accent ml-1">Check grading</span>' : ''}${r.integrityFlags ? `<span class="pill pill-accent ml-1">${this.esc(r.integrityFlags)} flag${r.integrityFlags === 1 ? '' : 's'}</span>` : ''}</td>
                         <td data-label="Struggling topics" class="py-4 pr-4 text-xs text-muted">${this.esc(r.strugglingTopics.join(', ') || 'None')}</td>
                         <td data-label="Speech recognition" class="py-4 pr-4 text-xs ${note.includes('FLAGGED') ? 'text-bad' : 'text-muted'}">${this.esc(note)}</td>
                         <td data-label="" class="py-2 text-right"><button type="button" data-review-result="${this.esc(r.id)}" class="btn btn-outline btn-sm" aria-expanded="false">Review</button></td>
@@ -1706,6 +1714,13 @@ class AppController {
         doc.save(`NOAH_report_${student.name.replace(/[^\w]+/g, '_')}_${student.id}.pdf`);
     }
 
+    reportExamEvent(kind) {
+        const s = this.examSession;
+        if (!s.active || !s.attemptId) return;
+        // A flag that fails to send isn't worth interrupting the exam for.
+        window.dataStore.logExamEvent(s.attemptId, kind, s.currentQuestionIndex).catch(() => {});
+    }
+
     // --- Answer review ---
     // Each result row has a hidden #review-<id> holder. Opening it loads the
     // graded answers; a teacher also gets a form to adjust each grade.
@@ -1729,16 +1744,35 @@ class AppController {
         const target = holder.querySelector('td') || holder;
         target.innerHTML = '<p class="py-3 text-xs text-muted">Loading answers…</p>';
         try {
-            const answers = await window.dataStore.getResultAnswers(resultId);
-            target.innerHTML = this.answersHtml(resultId, answers, window.authManager.isAdmin());
+            const admin = window.authManager.isAdmin();
+            const [answers, events] = await Promise.all([
+                window.dataStore.getResultAnswers(resultId),
+                admin ? window.dataStore.getResultEvents(resultId) : []
+            ]);
+            target.innerHTML = this.eventsHtml(events) + this.answersHtml(resultId, answers, admin);
         } catch (err) {
             target.innerHTML = `<p class="py-3 text-xs text-bad">Could not load answers: ${this.esc(err.message)}</p>`;
         }
     }
 
+    // The page's own notes on the sitting, grouped by kind. Flags to weigh,
+    // not proof: a dropped connection or a stray click can cause any of them.
+    eventsHtml(events) {
+        if (!events.length) return '';
+        const labels = { fullscreen_exit: 'Left full screen', tab_hidden: 'Switched away from the exam tab', paste: 'Pasted text' };
+        const byKind = {};
+        events.forEach(e => (byKind[e.kind] ||= []).push(e.questionIndex == null ? '?' : `Q${e.questionIndex + 1}`));
+        return `<div class="rule-row py-3 text-sm">
+            <p class="eyebrow">Integrity log</p>
+            <p class="mt-1 text-xs text-muted">Noted by the exam page for you to weigh. None of these changed the score.</p>
+            <ul class="mt-2 space-y-1">${Object.entries(byKind).map(([k, qs]) =>
+                `<li>${this.esc(labels[k] || k)} · ${qs.length}× <span class="text-xs text-muted">(${this.esc(qs.join(', '))})</span></li>`).join('')}</ul>
+        </div>`;
+    }
+
     answersHtml(resultId, answers, admin) {
         if (!answers.length) return '<p class="py-3 text-xs text-muted">No answers recorded.</p>';
-        const graders = { llm: 'Gemini', keyword: 'Keyword matcher', fallback: 'Keyword matcher (Gemini was unavailable, check this grade)' };
+        const graders = { llm: 'Graded by Gemini', keyword: 'Graded by the keyword matcher', fallback: 'Graded by the keyword matcher because Gemini was unavailable, check this grade', timeout: 'Not answered: time ran out' };
         return `<div class="py-2">${answers.map(a => {
             const adjusted = a.originalScore != null;
             const said = a.transcript == null
@@ -1756,7 +1790,7 @@ class AppController {
                     ${adjusted ? `<span class="pill pill-accent ml-1">Adjusted from ${this.esc(a.originalScore)}</span>` : ''}</p>
                 ${adjusted ? `<p class="mt-1 text-xs text-muted">Reason: ${this.esc(a.overrideReason)}</p>` : ''}
                 ${admin ? `
-                <p class="mt-2 text-xs text-muted">Graded by ${this.esc(graders[a.grader] || 'unknown (before grading was recorded)')}${a.confidence != null ? ` · confidence ${Math.round(a.confidence * 100)}%` : ''}</p>
+                <p class="mt-2 text-xs text-muted">${this.esc(graders[a.grader] || 'Grader not recorded (graded before this was tracked)')}${a.confidence != null ? ` · confidence ${Math.round(a.confidence * 100)}%` : ''}</p>
                 ${a.sttConfidence != null ? `<p class="text-xs ${a.sttConfidence < 0.6 ? 'text-bad' : 'text-muted'}">Speech recognised at ${Math.round(a.sttConfidence * 100)}%${a.sttConfidence < 0.6 ? ' (the transcript may be wrong, check it before trusting this grade)' : ''}</p>` : ''}
                 <div class="mt-2 flex flex-wrap items-center gap-2">
                     <input type="number" min="0" max="${this.esc(a.maxScore)}" value="${this.esc(a.score)}" class="field field-rect w-24" aria-label="New score for question ${a.questionIndex + 1}">

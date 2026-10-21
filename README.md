@@ -72,6 +72,8 @@ PRODUCT.md, DESIGN.md   product context and the design system
 1. The student starts a paper; the server creates an *attempt* and snapshots the paper.
 2. For each question the browser sends the transcript; the server grades it against the stored rubric and records the result. Each question can be graded once per attempt.
 3. Finishing the attempt builds the final result from the stored grades. There is no endpoint for submitting a score.
+4. A sitting has a server-side time limit of 3 minutes per question. After that no more answers are accepted, and finishing scores any unanswered questions zero.
+5. The exam page reports leaving full screen, switching tabs and pasting. Teachers see these as an integrity log beside the result. They are flags to weigh, not penalties.
 
 ## Security notes
 
