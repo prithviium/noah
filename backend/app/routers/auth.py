@@ -8,10 +8,13 @@ from sqlalchemy.orm import Session
 
 from app.config import settings
 from app.database import get_db
-from app.deps import get_current_principal, Principal
-from app.models import User
+from app.deps import get_current_principal, require_student, Principal
+from app.models import Teacher, User
 from app import ratelimit
-from app.schemas import AdminLoginRequest, AuthConfig, LoginRequest, StudentSignupRequest, TokenResponse, UserOut
+from app.schemas import (
+    AdminLoginRequest, AuthConfig, LoginRequest, PasswordChange, StudentSignupRequest, TeacherLoginRequest,
+    TokenResponse, UserOut,
+)
 from app.security import DUMMY_HASH, create_access_token, hash_password, verify_password
 
 router = APIRouter(prefix="/api/auth", tags=["auth"])
@@ -42,6 +45,7 @@ def _student_user_out(user: User) -> UserOut:
         studentName=user.student_name,
         studentId=user.student_id,
         gradeLevel=user.grade_level,
+        mustChangePassword=bool(user.must_change_password),
     )
 
 
@@ -132,11 +136,41 @@ def admin_login(payload: AdminLoginRequest, request: Request, db: Session = Depe
         ratelimit.record_many(db, [ip_key, "admin:fail:all"])
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid admin passkey")
     token = create_access_token("admin", "admin")
-    return TokenResponse(token=token, user=UserOut(role="admin", adminName="Institute Admin"))
+    return TokenResponse(token=token, user=UserOut(role="admin", adminName="Institute Admin", owner=True))
+
+
+@router.post("/teacher-login", response_model=TokenResponse)
+def teacher_login(payload: TeacherLoginRequest, request: Request, db: Session = Depends(get_db)):
+    ip = ratelimit.client_ip(request)
+    pair_key = f"teacher:fail:{payload.email}:{ip}"
+    ip_key = f"teacher:ip:{ip}"
+    ratelimit.check_many(db, [(ip_key, *LOGIN_IP_LIMIT), (pair_key, *LOGIN_FAIL_LIMIT)])
+
+    teacher = db.query(Teacher).filter(func.lower(Teacher.email) == payload.email).first()
+    valid = verify_password(payload.password, teacher.hashed_password if teacher else DUMMY_HASH)
+    if not teacher or not valid:
+        ratelimit.record_many(db, [ip_key, pair_key])
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid email or password")
+    ratelimit.record_many(db, [ip_key], clear=[pair_key])
+    return TokenResponse(token=create_access_token(teacher.id, "admin"), user=UserOut(role="admin", adminName=teacher.name))
+
+
+@router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
+def change_password(payload: PasswordChange, db: Session = Depends(get_db), student: User = Depends(require_student)):
+    key = f"pwchange:fail:{student.id}"
+    ratelimit.check(db, key, 5, 15 * 60)
+    if not verify_password(payload.current, student.hashed_password):
+        ratelimit.record(db, key)
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Your current password is not right")
+    if len(payload.new.encode()) > 72:  # bcrypt would silently drop the rest
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Password is too long")
+    student.hashed_password = hash_password(payload.new)
+    student.must_change_password = False
+    db.commit()
 
 
 @router.get("/me", response_model=UserOut)
 def me(principal: Principal = Depends(get_current_principal)):
     if principal.role == "admin":
-        return UserOut(role="admin", adminName="Institute Admin")
+        return UserOut(role="admin", adminName=principal.name, owner=principal.owner)
     return _student_user_out(principal.user)

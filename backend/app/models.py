@@ -30,8 +30,35 @@ class User(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
     # When the student accepted the privacy notice at signup. Null for accounts made before it existed.
     consent_at = Column(DateTime, nullable=True)
+    # Set when a teacher issues a temporary password; cleared when the student picks their own.
+    must_change_password = Column(Boolean, nullable=True, default=False)
 
     results = relationship("Result", back_populates="student", cascade="all, delete-orphan")
+
+
+class Teacher(Base):
+    """A named staff login. The ADMIN_PASSKEY still works as the owner, who
+    is the only one who can add or remove teachers."""
+    __tablename__ = "teachers"
+    __table_args__ = (Index("uq_teachers_email_lower", func.lower(Column("email")), unique=True),)
+
+    id = Column(String, primary_key=True, default=gen_id)
+    email = Column(String, nullable=False)
+    name = Column(String, nullable=False)
+    hashed_password = Column(String, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow)
+
+
+class AuditLog(Base):
+    """Who did what to whom. Written for every teacher action that changes or
+    removes something; the target is text, so entries outlive what they name."""
+    __tablename__ = "audit_log"
+
+    id = Column(String, primary_key=True, default=gen_id)
+    actor = Column(String, nullable=False)
+    action = Column(String, nullable=False)
+    target = Column(String, nullable=False)
+    created_at = Column(DateTime, default=datetime.utcnow, index=True)
 
 
 class TestPaper(Base):
@@ -131,6 +158,7 @@ class AttemptAnswer(Base):
     override_score = Column(Integer, nullable=True)
     override_reason = Column(String, nullable=True)
     override_at = Column(DateTime, nullable=True)
+    override_by = Column(String, nullable=True)
 
     attempt = relationship("ExamAttempt", back_populates="answers")
 

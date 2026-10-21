@@ -8,7 +8,7 @@ from fastapi.staticfiles import StaticFiles
 from sqlalchemy import inspect, text
 
 from app.database import Base, engine
-from app.routers import attempts, auth, papers, results, retakes
+from app.routers import admin, attempts, auth, papers, results, retakes
 
 Base.metadata.create_all(bind=engine)
 
@@ -40,6 +40,7 @@ app = FastAPI(
 )
 
 app.include_router(auth.router)
+app.include_router(admin.router)
 app.include_router(papers.router)
 app.include_router(attempts.router)
 app.include_router(results.router)

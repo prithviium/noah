@@ -383,12 +383,44 @@ class AppController {
             });
         }
 
+        const changePasswordForm = document.getElementById('changePasswordForm');
+        if (changePasswordForm) {
+            changePasswordForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                await this.withPending(changePasswordForm, 'Saving…', async () => {
+                    try {
+                        await window.dataStore.changePassword(document.getElementById('currentPassword').value, document.getElementById('newPassword').value);
+                        changePasswordForm.reset();
+                        const user = window.authManager.getCurrentUser();
+                        if (user) user.mustChangePassword = false;
+                        document.getElementById('mustChangeNotice').classList.add('hidden');
+                        document.getElementById('studentPasswordPanel').open = false;
+                        alert('Your password has been changed.');
+                    } catch (err) {
+                        alert(err.message || 'Could not change your password.');
+                    }
+                });
+            });
+        }
+
         if (adminLoginForm) {
+            // Teachers sign in with email and password; the passkey is the owner's.
+            document.getElementById('toggleOwnerLoginBtn').addEventListener('click', (e) => {
+                const owner = document.getElementById('ownerPasskeyField').classList.contains('hidden');
+                document.getElementById('ownerPasskeyField').classList.toggle('hidden', !owner);
+                document.getElementById('teacherLoginFields').classList.toggle('hidden', owner);
+                document.getElementById('authAdminPasskey').required = owner;
+                document.getElementById('authTeacherEmail').required = !owner;
+                document.getElementById('authTeacherPassword').required = !owner;
+                e.currentTarget.textContent = owner ? 'Sign in with a teacher account instead' : 'Sign in with the owner passkey instead';
+            });
             adminLoginForm.addEventListener('submit', async (e) => {
                 e.preventDefault();
-                const passkey = document.getElementById('authAdminPasskey').value.trim();
+                const owner = !document.getElementById('ownerPasskeyField').classList.contains('hidden');
                 await this.withPending(adminLoginForm, 'Checking…', async () => {
-                    const res = await window.authManager.loginAsAdmin(passkey);
+                    const res = owner
+                        ? await window.authManager.loginAsAdmin(document.getElementById('authAdminPasskey').value.trim())
+                        : await window.authManager.loginAsTeacher(document.getElementById('authTeacherEmail').value.trim(), document.getElementById('authTeacherPassword').value);
                     if (res.success) {
                         this.updateUserAuthHeaderUI();
                         this.playCinematicLoginTransition('staff-dashboard');
@@ -845,6 +877,9 @@ class AppController {
     }
 
     async renderStudentHistory() {
+        const mustChange = !!window.authManager.getCurrentUser()?.mustChangePassword;
+        document.getElementById('mustChangeNotice').classList.toggle('hidden', !mustChange);
+        if (mustChange) document.getElementById('studentPasswordPanel').open = true;
         const results = await window.dataStore.getResultsForStudent();
         this.renderStudentDashboard(results);
         const container = document.getElementById('studentPastResultsList');
@@ -1423,11 +1458,15 @@ class AppController {
     // --- Staff Admin Dashboard Rendering ---
     async renderStaffDashboard() {
         if (!window.authManager.isAdmin()) return;
-        const [results, papers, students] = await Promise.all([
+        const owner = window.authManager.isOwner();
+        const [results, papers, students, audit, teachers] = await Promise.all([
             window.dataStore.getResults(),
             window.dataStore.getTestPapers(),
-            window.dataStore.getStudents()
+            window.dataStore.getStudents(),
+            window.dataStore.getAudit(),
+            owner ? window.dataStore.getTeachers() : []
         ]);
+        this.renderTeachersAndActivity(owner, teachers, audit);
 
         const totalTests = results.length;
         const avgScore = totalTests > 0 ? Math.round(results.reduce((acc, r) => acc + r.score, 0) / totalTests) : 0;
@@ -1492,6 +1531,26 @@ class AppController {
                 }).join('');
             }
         }
+    }
+
+    renderTeachersAndActivity(owner, teachers, audit) {
+        document.getElementById('ownerTeachers').classList.toggle('hidden', !owner);
+        if (owner) {
+            document.getElementById('teachersList').innerHTML = teachers.length
+                ? teachers.map(t => `
+                    <div class="rule-row flex items-center justify-between gap-3 py-3">
+                        <p class="min-w-0 text-sm">${this.esc(t.name)} <span class="text-xs text-muted">${this.esc(t.email)}</span></p>
+                        <button type="button" data-remove-teacher="${this.esc(t.id)}" data-name="${this.esc(t.name)}" class="btn btn-danger btn-sm">Remove</button>
+                    </div>`).join('')
+                : '<p class="text-sm text-muted">No teacher accounts yet. Until you add some, everyone signs in with the owner passkey.</p>';
+        }
+        document.getElementById('auditList').innerHTML = audit.length
+            ? audit.map(a => `
+                <div class="rule-row py-3 text-sm">
+                    <p><span class="text-ink">${this.esc(a.actor)}</span> ${this.esc(a.action)}</p>
+                    <p class="num mt-0.5 text-xs text-muted">${this.esc(a.target)} · ${this.esc(this.when(a.at))}</p>
+                </div>`).join('')
+            : '<p class="text-sm text-muted">Nothing yet. Grade changes, deletions and retake approvals will be listed here.</p>';
     }
 
     // Students are grouped by class (gradeLevel). Every registered student is
@@ -1669,6 +1728,13 @@ class AppController {
             </div>
             <div class="dash-card mt-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
+                    <h4 class="eyebrow mb-1">Password</h4>
+                    <p class="text-sm text-muted">If ${this.esc(student.name)} has forgotten theirs, issue a temporary one to pass on.</p>
+                </div>
+                <button type="button" id="adminResetPasswordBtn" class="btn btn-outline btn-sm">Reset password</button>
+            </div>
+            <div class="dash-card mt-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
                     <h4 class="eyebrow mb-1">Delete student</h4>
                     <p class="text-sm text-muted">Erases the account, every result and all saved answers. This cannot be undone.</p>
                 </div>
@@ -1685,6 +1751,18 @@ class AppController {
                     alert(err.message || 'Could not update the retake approval.');
                 }
                 this.renderAdminStudentTools(student);
+                return;
+            }
+            if (e.target.closest('#adminResetPasswordBtn')) {
+                if (!student.userId || !confirm(`Set a new temporary password for ${student.name}? Their current password will stop working.`)) return;
+                try {
+                    const res = await window.dataStore.resetStudentPassword(student.userId);
+                    alert(`Temporary password for ${student.name}:\n\n${res.temporaryPassword}\n\nGive it to them now. It is not shown again, and they will be asked to choose their own.`);
+                    await this.renderStaffDashboard();
+                    this.toggleAdminStudentPage(true);
+                } catch (err) {
+                    alert(`Could not reset the password: ${err.message}`);
+                }
                 return;
             }
             if (e.target.closest('#adminDeleteStudentBtn')) {
@@ -1807,7 +1885,7 @@ class AppController {
                 <p class="num mt-2">${this.esc(a.score)} / ${this.esc(a.maxScore)}
                     <span class="pill ml-2">${this.esc(a.status.replace('_', ' '))}</span>
                     ${adjusted ? `<span class="pill pill-accent ml-1">Adjusted from ${this.esc(a.originalScore)}</span>` : ''}</p>
-                ${adjusted ? `<p class="mt-1 text-xs text-muted">Reason: ${this.esc(a.overrideReason)}</p>` : ''}
+                ${adjusted ? `<p class="mt-1 text-xs text-muted">Reason: ${this.esc(a.overrideReason)}${a.overrideBy ? ` · by ${this.esc(a.overrideBy)}` : ''}</p>` : ''}
                 ${admin ? `
                 <p class="mt-2 text-xs text-muted">${this.esc(graders[a.grader] || 'Grader not recorded (graded before this was tracked)')}${a.confidence != null ? ` · confidence ${Math.round(a.confidence * 100)}%` : ''}</p>
                 ${a.sttConfidence != null ? `<p class="text-xs ${a.sttConfidence < 0.6 ? 'text-bad' : 'text-muted'}">Speech recognised at ${Math.round(a.sttConfidence * 100)}%${a.sttConfidence < 0.6 ? ' (the transcript may be wrong, check it before trusting this grade)' : ''}</p>` : ''}
@@ -1839,6 +1917,32 @@ class AppController {
     }
 
     bindAdminEvents() {
+        const addTeacherForm = document.getElementById('addTeacherForm');
+        if (addTeacherForm) {
+            addTeacherForm.addEventListener('submit', async (e) => {
+                e.preventDefault();
+                const field = id => document.getElementById(id);
+                await this.withPending(addTeacherForm, 'Adding…', async () => {
+                    try {
+                        await window.dataStore.addTeacher(field('newTeacherName').value.trim(), field('newTeacherEmail').value.trim(), field('newTeacherPassword').value);
+                        addTeacherForm.reset();
+                        await this.renderStaffDashboard();
+                    } catch (err) {
+                        alert(`Could not add the teacher: ${err.message}`);
+                    }
+                });
+            });
+            document.getElementById('teachersList').addEventListener('click', async (e) => {
+                const btn = e.target.closest('[data-remove-teacher]');
+                if (!btn || !confirm(`Remove ${btn.dataset.name}? They will be signed out straight away.`)) return;
+                try {
+                    await window.dataStore.removeTeacher(btn.dataset.removeTeacher);
+                    await this.renderStaffDashboard();
+                } catch (err) {
+                    alert(`Could not remove the teacher: ${err.message}`);
+                }
+            });
+        }
         const papersTbody = document.getElementById('staffPapersTbody');
         if (papersTbody) {
             papersTbody.addEventListener('click', async (e) => {

@@ -52,7 +52,7 @@ npm run build:css
 backend/venv/bin/uvicorn app.main:app --app-dir backend --reload --port 8000
 ```
 
-Open http://localhost:8000. Sign in as a student after creating an account, or as an admin with the passkey from `.env`.
+Open http://localhost:8000. Sign in as a student after creating an account, or as the owner with the passkey from `.env`. The owner adds teacher accounts from the dashboard; teachers then sign in with their own email and password.
 
 ## Project layout
 
@@ -87,7 +87,8 @@ PRODUCT.md, DESIGN.md   product context and the design system
 - The LLM grader receives the student's answer as untrusted JSON data, and the score is fixed by its verdict.
 - Passwords are hashed with bcrypt; sessions are signed JWTs kept in `sessionStorage`, so closing the tab logs out.
 - Login, signup, admin login, starting an exam and grading are rate limited, with the counters stored in the database so they hold on serverless hosting. Set `TRUSTED_PROXY_HOPS` if you deploy behind reverse proxies other than Vercel.
-- The admin passkey is one shared secret, not per-person accounts.
+- `ADMIN_PASSKEY` signs in the owner, who is the only one who can add or remove teachers. Each teacher has their own email and password, and removing one ends their session at once. Grade changes, deletions, password resets, retake approvals and teacher changes are recorded with who did them (the Recent activity list on the dashboard).
+- There is no email service, so there is no self-service password reset. A teacher issues a student a temporary password from the student's dashboard, passes it on, and the student is asked to choose their own. Teachers reset by the owner removing and re-adding them. A session a student already has stays valid until it expires.
 
 ## Student data and privacy
 

@@ -118,6 +118,30 @@ class DataStore {
         return this._fetch(`/results/students/${encodeURIComponent(userId)}`, { method: 'DELETE' });
     }
 
+    resetStudentPassword(userId) {
+        return this._fetch(`/results/students/${encodeURIComponent(userId)}/reset-password`, { method: 'POST' });
+    }
+
+    changePassword(current, newPassword) {
+        return this._fetch('/auth/change-password', { method: 'POST', body: JSON.stringify({ current, new: newPassword }) });
+    }
+
+    getTeachers() {
+        return this._fetch('/teachers');
+    }
+
+    addTeacher(name, email, password) {
+        return this._fetch('/teachers', { method: 'POST', body: JSON.stringify({ name, email, password }) });
+    }
+
+    removeTeacher(id) {
+        return this._fetch(`/teachers/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    }
+
+    getAudit() {
+        return this._fetch('/audit');
+    }
+
     getStudents() {
         return this._fetch('/results/students');
     }

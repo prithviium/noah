@@ -1,6 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
+from app import audit
 from app.database import get_db
 from app.deps import Principal, require_admin
 from app.models import ExamAttempt, RetakeApproval, User
@@ -33,18 +34,21 @@ def student_attempts(user_id: str, db: Session = Depends(get_db), _: Principal =
 
 
 @router.post("/{user_id}/{paper_id}", status_code=status.HTTP_204_NO_CONTENT)
-def approve_retake(user_id: str, paper_id: str, db: Session = Depends(get_db), _: Principal = Depends(require_admin)):
-    _student(db, user_id)
+def approve_retake(user_id: str, paper_id: str, db: Session = Depends(get_db), admin: Principal = Depends(require_admin)):
+    student = _student(db, user_id)
     sat = db.query(ExamAttempt).filter(ExamAttempt.student_user_id == user_id, ExamAttempt.paper_id == paper_id).first()
     if sat is None:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "This student has not attempted that paper")
     exists = db.query(RetakeApproval).filter(RetakeApproval.student_user_id == user_id, RetakeApproval.paper_id == paper_id).first()
     if exists is None:
         db.add(RetakeApproval(student_user_id=user_id, paper_id=paper_id))
+        audit.record(db, admin, "approved a retake", f"{student.student_name} ({student.student_id}), {sat.paper_title}")
         db.commit()
 
 
 @router.delete("/{user_id}/{paper_id}", status_code=status.HTTP_204_NO_CONTENT)
-def revoke_retake(user_id: str, paper_id: str, db: Session = Depends(get_db), _: Principal = Depends(require_admin)):
+def revoke_retake(user_id: str, paper_id: str, db: Session = Depends(get_db), admin: Principal = Depends(require_admin)):
+    student = _student(db, user_id)
     db.query(RetakeApproval).filter(RetakeApproval.student_user_id == user_id, RetakeApproval.paper_id == paper_id).delete()
+    audit.record(db, admin, "revoked a retake", f"{student.student_name} ({student.student_id}), paper {paper_id}")
     db.commit()

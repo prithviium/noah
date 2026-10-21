@@ -85,6 +85,24 @@ class AuthManager {
         }
     }
 
+    async loginAsTeacher(email, password) {
+        try {
+            const res = await window.dataStore._fetch('/auth/teacher-login', {
+                method: 'POST',
+                body: JSON.stringify({ email, password })
+            });
+            window.dataStore.setToken(res.token);
+            this.session = res.user;
+            return { success: true, session: this.session };
+        } catch (e) {
+            return { success: false, message: e.message || 'Invalid email or password.' };
+        }
+    }
+
+    isOwner() {
+        return !!(this.session && this.session.role === 'admin' && this.session.owner);
+    }
+
     logout() {
         this.session = null;
         window.dataStore.clearToken();

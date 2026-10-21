@@ -104,6 +104,16 @@
                     </div>
                 </header>
 
+                <details id="studentPasswordPanel" class="pt-6">
+                    <summary class="btn btn-outline btn-sm cursor-pointer">Change password</summary>
+                    <form id="changePasswordForm" class="mt-4 grid max-w-md gap-3">
+                        <p id="mustChangeNotice" class="hidden text-sm">Your teacher gave you a temporary password. Please choose your own.</p>
+                        <input type="password" id="currentPassword" required autocomplete="current-password" placeholder="Current password" aria-label="Current password" class="field">
+                        <input type="password" id="newPassword" required minlength="8" maxlength="72" autocomplete="new-password" placeholder="New password (at least 8 characters)" aria-label="New password" class="field">
+                        <button type="submit" class="btn btn-primary btn-sm">Save new password</button>
+                    </form>
+                </details>
+
                 <!-- Performance dashboard: opened by the student from the toggle beside their ID -->
                 <div id="studentDashboard" class="hidden pt-10">
                     <div class="dash p-5 sm:p-7">
@@ -301,6 +311,23 @@
                         <tbody id="staffResultsTbody"></tbody>
                     </table>
                 </div>
+            </section>
+
+            <!-- Teachers (owner only) and who did what -->
+            <section class="panel mt-16 p-6 sm:p-8">
+                <div id="ownerTeachers" class="mb-10 hidden">
+                    <h3 class="mb-1 text-lg">Teachers</h3>
+                    <p class="mb-4 text-sm text-muted">Each teacher signs in with their own email and password, so the activity below names who did what.</p>
+                    <form id="addTeacherForm" class="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto]">
+                        <input type="text" id="newTeacherName" required maxlength="100" placeholder="Name" aria-label="Teacher name" class="field field-rect">
+                        <input type="email" id="newTeacherEmail" required placeholder="Email" aria-label="Teacher email" autocomplete="off" class="field field-rect">
+                        <input type="password" id="newTeacherPassword" required minlength="8" maxlength="72" placeholder="Password (8+ characters)" aria-label="Teacher password" autocomplete="new-password" class="field field-rect">
+                        <button type="submit" class="btn btn-primary btn-sm">Add teacher</button>
+                    </form>
+                    <div id="teachersList" class="mt-4"></div>
+                </div>
+                <h3 class="mb-4 text-lg">Recent activity</h3>
+                <div id="auditList"></div>
             </section>
             </div>
 
@@ -515,12 +542,23 @@
                     <h3 id="authModalHeadingAdmin" class="text-2xl">Hello Admin</h3>
                 </div>
 
-                <div>
-                    <label for="authAdminPasskey" class="eyebrow mb-2 block">Admin passkey</label>
-                    <input type="password" id="authAdminPasskey" name="passkey" autocomplete="off" required placeholder="Enter passkey" class="field">
+                <div id="teacherLoginFields" class="space-y-5">
+                    <div>
+                        <label for="authTeacherEmail" class="eyebrow mb-2 block">Email</label>
+                        <input type="email" id="authTeacherEmail" autocomplete="username" required placeholder="you@school.com" class="field">
+                    </div>
+                    <div>
+                        <label for="authTeacherPassword" class="eyebrow mb-2 block">Password</label>
+                        <input type="password" id="authTeacherPassword" autocomplete="current-password" required placeholder="Your password" class="field">
+                    </div>
+                </div>
+                <div id="ownerPasskeyField" class="hidden">
+                    <label for="authAdminPasskey" class="eyebrow mb-2 block">Owner passkey</label>
+                    <input type="password" id="authAdminPasskey" name="passkey" autocomplete="off" placeholder="Enter passkey" class="field">
                 </div>
 
                 <button type="submit" class="btn btn-primary mt-2 w-full">Access Admin Dashboard</button>
+                <button type="button" id="toggleOwnerLoginBtn" class="mx-auto flex min-h-11 items-center text-xs text-muted transition hover:text-ink">Sign in with the owner passkey instead</button>
             </form>
         </div>
     </div>

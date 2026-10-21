@@ -2,6 +2,7 @@ from sqlalchemy.exc import IntegrityError
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy.orm import Session
 
+from app import audit
 from app.database import get_db
 from app.deps import get_current_principal, require_admin, Principal
 from app.models import ExamAttempt, TestPaper, User
@@ -90,7 +91,7 @@ def create_paper(payload: PaperCreate, db: Session = Depends(get_db), _: Princip
 
 
 @router.delete("/{paper_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_paper(paper_id: str, db: Session = Depends(get_db), _: Principal = Depends(require_admin)):
+def delete_paper(paper_id: str, db: Session = Depends(get_db), admin: Principal = Depends(require_admin)):
     paper = db.get(TestPaper, paper_id)
     if not paper:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Paper not found")
@@ -98,6 +99,7 @@ def delete_paper(paper_id: str, db: Session = Depends(get_db), _: Principal = De
     # those students aren't left with an attempt that can never finish.
     for a in db.query(ExamAttempt).filter(ExamAttempt.paper_id == paper_id, ExamAttempt.result_id.is_(None)):
         db.delete(a)
+    audit.record(db, admin, "deleted a paper", f"{paper.title} ({paper.grade_level})")
     db.delete(paper)
     db.commit()
 

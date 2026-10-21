@@ -225,3 +225,55 @@ def test_signup_needs_consent_and_a_teacher_can_erase_a_student():
         assert db.query(AttemptAnswer).filter(AttemptAnswer.attempt_id == a).count() == 0
         assert db.query(AttemptEvent).filter(AttemptEvent.attempt_id == a).count() == 0
     _students.pop(1)  # the account is gone; later tests sign up afresh
+
+
+def test_teachers_have_own_logins_and_their_actions_are_attributed():
+    t = dict(name="Ms Rao", email="rao@school.com", password="teacherpass1")
+    assert client.post("/api/teachers", headers=student(2), json=t).status_code == 403
+    teacher = client.post("/api/teachers", headers=ADMIN, json=t)
+    assert teacher.status_code == 200
+    assert client.post("/api/teachers", headers=ADMIN, json={**t, "email": "RAO@school.com"}).status_code == 400  # same email
+
+    bad = client.post("/api/auth/teacher-login", json={"email": t["email"], "password": "wrong-password"})
+    assert bad.status_code == 401
+    ok = client.post("/api/auth/teacher-login", json={"email": t["email"], "password": t["password"]}).json()
+    th = {"Authorization": "Bearer " + ok["token"]}
+    assert ok["user"]["role"] == "admin" and ok["user"]["owner"] is False
+    assert client.get("/api/results", headers=th).status_code == 200  # a teacher can do the teacher's work
+    assert client.get("/api/teachers", headers=th).status_code == 403  # but not manage teachers
+
+    # her adjustment is attributed to her, and the activity log shows it
+    s, pid = student(3), paper(1)
+    a = client.post("/api/attempts", headers=s, json={"paperId": pid}).json()["attemptId"]
+    grade(s, a, 0)
+    rid = client.post(f"/api/attempts/{a}/finish", headers=s).json()["id"]
+    assert client.put(f"/api/results/{rid}/answers/0", headers=th, json={"score": 10, "reason": "Heard it right"}).status_code == 200
+    assert client.get(f"/api/results/{rid}/answers", headers=ADMIN).json()[0]["overrideBy"] == t["email"]
+    log = client.get("/api/audit", headers=th).json()
+    assert any(e["actor"] == t["email"] and e["action"] == "adjusted a grade" for e in log)
+    assert any(e["actor"] == "owner" and e["action"] == "added teacher" for e in log)
+    assert client.get("/api/audit", headers=s).status_code == 403
+
+    # removing her ends her session straight away
+    assert client.delete(f"/api/teachers/{teacher.json()['id']}", headers=ADMIN).status_code == 204
+    assert client.get("/api/results", headers=th).status_code == 401
+
+
+def test_teacher_can_reset_a_forgotten_password_and_the_student_then_picks_their_own():
+    me = client.get("/api/auth/me", headers=student(2)).json()
+    uid = [u["userId"] for u in client.get("/api/results/students", headers=ADMIN).json() if u["studentId"] == me["studentId"]][0]
+    assert client.post(f"/api/results/students/{uid}/reset-password", headers=student(2)).status_code == 403
+
+    temp = client.post(f"/api/results/students/{uid}/reset-password", headers=ADMIN).json()["temporaryPassword"]
+    assert client.post("/api/auth/login", json={"email": me["email"], "password": "password1"}).status_code == 401
+    login = client.post("/api/auth/login", json={"email": me["email"], "password": temp}).json()
+    assert login["user"]["mustChangePassword"] is True
+    h = {"Authorization": "Bearer " + login["token"]}
+
+    change = lambda cur, new: client.post("/api/auth/change-password", headers=h, json={"current": cur, "new": new})
+    assert change("not-the-password", "brandnew-pass1").status_code == 400
+    assert change(temp, "short").status_code == 422
+    assert change(temp, "brandnew-pass1").status_code == 204
+    again = client.post("/api/auth/login", json={"email": me["email"], "password": "brandnew-pass1"}).json()
+    assert again["user"]["mustChangePassword"] is False
+    assert any(e["action"] == "reset a password" for e in client.get("/api/audit", headers=ADMIN).json())

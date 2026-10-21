@@ -1,13 +1,16 @@
+import secrets
 from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
+from app import audit
 from app.database import get_db
 from app.deps import get_current_principal, require_admin, require_student, Principal
 from app.models import AttemptAnswer, AttemptEvent, ExamAttempt, Result, RetakeApproval, User
-from app.schemas import AnswerOverride, AnswerReviewOut, AttemptEventOut, ResultOut, StudentOut
+from app.schemas import AnswerOverride, AnswerReviewOut, AttemptEventOut, ResultOut, StudentOut, TemporaryPasswordOut
+from app.security import hash_password
 
 router = APIRouter(prefix="/api/results", tags=["results"])
 
@@ -113,6 +116,7 @@ def _review(a: AttemptAnswer, admin: bool) -> AnswerReviewOut:
         maxScore=a.max_score,
         originalScore=a.score if a.override_score is not None else None,
         overrideReason=a.override_reason,
+        overrideBy=a.override_by,
         grader=a.grader if admin else None,
         confidence=a.confidence if admin else None,
         sttConfidence=a.stt_confidence if admin else None,
@@ -166,6 +170,8 @@ def adjust_answer(
     answer.override_score = payload.score
     answer.override_reason = payload.reason.strip()
     answer.override_at = datetime.utcnow()
+    answer.override_by = principal.actor
+    audit.record(db, principal, "adjusted a grade", f"{attempt.paper_title}, question {question_index + 1}, to {payload.score}/{answer.max_score}: {answer.override_reason}")
     result = db.get(Result, result_id)
     for key, value in summarize(attempt.answers).items():
         setattr(result, key, value)
@@ -175,7 +181,7 @@ def adjust_answer(
 
 
 @router.delete("/students/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_student(user_id: str, db: Session = Depends(get_db), _: Principal = Depends(require_admin)):
+def delete_student(user_id: str, db: Session = Depends(get_db), admin: Principal = Depends(require_admin)):
     """Erases a student and everything held about them: account, results,
     every graded answer with its transcript, the integrity log and retake approvals."""
     user = db.get(User, user_id)
@@ -186,5 +192,23 @@ def delete_student(user_id: str, db: Session = Depends(get_db), _: Principal = D
     for attempt in db.query(ExamAttempt).filter(ExamAttempt.student_user_id == user_id):
         db.delete(attempt)
     db.query(RetakeApproval).filter(RetakeApproval.student_user_id == user_id).delete()
+    audit.record(db, admin, "deleted a student", f"{user.student_name} ({user.student_id}, {user.grade_level})")
     db.delete(user)  # cascades to their results
     db.commit()
+
+
+@router.post("/students/{user_id}/reset-password", response_model=TemporaryPasswordOut)
+def reset_student_password(user_id: str, db: Session = Depends(get_db), admin: Principal = Depends(require_admin)):
+    """For a student who has forgotten their password: sets a temporary one and
+    shows it once. The student is asked to choose their own at next sign-in.
+    shortcut: nothing is emailed (no mail service), so the teacher passes it on;
+    a session the student already has stays valid until it expires."""
+    user = db.get(User, user_id)
+    if user is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Student not found")
+    temporary = secrets.token_urlsafe(9)
+    user.hashed_password = hash_password(temporary)
+    user.must_change_password = True
+    audit.record(db, admin, "reset a password", f"{user.student_name} ({user.student_id}, {user.grade_level})")
+    db.commit()
+    return TemporaryPasswordOut(temporaryPassword=temporary)

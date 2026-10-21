@@ -71,6 +71,8 @@ class UserOut(BaseModel):
     studentId: str | None = None
     gradeLevel: str | None = None
     adminName: str | None = None
+    owner: bool = False
+    mustChangePassword: bool = False
 
 
 class AuthConfig(BaseModel):
@@ -211,6 +213,7 @@ class AnswerReviewOut(BaseModel):
     # Set only when a teacher changed the grade.
     originalScore: int | None = None
     overrideReason: str | None = None
+    overrideBy: str | None = None
     # Admin only.
     grader: str | None = None
     confidence: float | None = None
@@ -231,3 +234,48 @@ class AttemptEventOut(BaseModel):
     kind: str
     questionIndex: int | None = None
     at: str
+
+
+class TeacherLoginRequest(BaseModel):
+    email: EmailStr
+    password: str = Field(max_length=200)
+
+    _email = field_validator("email", mode="after")(lambda cls, v: _lower(v))
+
+
+class TeacherCreate(BaseModel):
+    name: str = Field(min_length=1, max_length=100)
+    email: EmailStr
+    password: str = Field(min_length=8, max_length=72)
+
+    _email = field_validator("email", mode="after")(lambda cls, v: _lower(v))
+
+    @field_validator("name")
+    @classmethod
+    def _name(cls, v: str) -> str:
+        v = v.strip()
+        if not v:
+            raise ValueError("Name cannot be blank")
+        return v
+
+
+class TeacherOut(BaseModel):
+    id: str
+    name: str
+    email: str
+
+
+class AuditOut(BaseModel):
+    actor: str
+    action: str
+    target: str
+    at: str
+
+
+class PasswordChange(BaseModel):
+    current: str = Field(max_length=200)
+    new: str = Field(min_length=8, max_length=72)
+
+
+class TemporaryPasswordOut(BaseModel):
+    temporaryPassword: str
