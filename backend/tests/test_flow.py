@@ -279,6 +279,16 @@ def test_teacher_can_reset_a_forgotten_password_and_the_student_then_picks_their
     assert any(e["action"] == "reset a password" for e in client.get("/api/audit", headers=ADMIN).json())
 
 
+def test_student_can_set_and_remove_a_profile_picture():
+    h = student(1)
+    pic = "data:image/jpeg;base64,/9j/4AAQSkZJRg=="
+    assert client.put("/api/auth/avatar", headers=h, json={"avatar": pic}).json()["avatar"] == pic
+    assert client.get("/api/auth/me", headers=h).json()["avatar"] == pic
+    assert client.put("/api/auth/avatar", headers=h, json={"avatar": "http://evil/x.png"}).status_code == 422
+    assert client.put("/api/auth/avatar", headers=ADMIN, json={"avatar": pic}).status_code == 403
+    assert client.put("/api/auth/avatar", headers=h, json={"avatar": None}).json()["avatar"] is None
+
+
 def test_paper_analytics_csv_export_and_total():
     import csv, io
     pid = paper(2)

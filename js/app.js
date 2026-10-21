@@ -195,7 +195,6 @@ class AppController {
     bindActionButtons() {
         const actions = {
             'home': () => this.switchView('landing'),
-            'switch-profile': () => this.openAuthModal('student'),
             'logout': () => this.handleLogout(),
             'print': () => window.print(),
             'back-to-portal': () => {
@@ -218,6 +217,9 @@ class AppController {
     bindNavigationEvents() {
         document.getElementById('adminDashboardToggle')?.addEventListener('click', () => this.toggleAdminStudentPage());
         document.getElementById('studentDashboardToggle')?.addEventListener('click', () => this.toggleStudentDashboard());
+        document.getElementById('profileSettingsToggle')?.addEventListener('click', () => this.toggleProfileSettings());
+        document.getElementById('avatarFile')?.addEventListener('change', (e) => this.uploadAvatar(e.target.files[0]));
+        document.getElementById('avatarRemove')?.addEventListener('click', () => this.saveAvatar(null));
         document.querySelectorAll('[data-view-target]').forEach(btn => {
             btn.addEventListener('click', (e) => {
                 const target = e.currentTarget.getAttribute('data-view-target');
@@ -394,7 +396,7 @@ class AppController {
                         const user = window.authManager.getCurrentUser();
                         if (user) user.mustChangePassword = false;
                         document.getElementById('mustChangeNotice').classList.add('hidden');
-                        document.getElementById('studentPasswordPanel').open = false;
+                        this.toggleProfileSettings(false);
                         alert('Your password has been changed.');
                     } catch (err) {
                         alert(err.message || 'Could not change your password.');
@@ -676,6 +678,7 @@ class AppController {
         document.getElementById('displayStudentName').innerText = currentUser.studentName || 'Student';
         document.getElementById('displayStudentGrade').innerText = currentUser.gradeLevel || 'Class 5';
         document.getElementById('displayStudentId').innerText = currentUser.studentId || '—';
+        this.showAvatar(currentUser.avatar);
         this.toggleStudentDashboard(false);
         const listEl = document.getElementById('studentAssignedPapersList');
         if (listEl && !listEl.children.length) listEl.innerHTML = '<p class="py-5 text-sm text-muted">Loading your papers…</p>';
@@ -876,10 +879,51 @@ class AppController {
             </details>`;
     }
 
+    toggleProfileSettings(open) {
+        const panel = document.getElementById('studentPasswordPanel');
+        const show = open ?? panel.classList.contains('hidden');
+        panel.classList.toggle('hidden', !show);
+        document.getElementById('profileSettingsToggle').setAttribute('aria-expanded', show);
+    }
+
+    showAvatar(src) {
+        for (const id of ['displayStudentAvatar', 'profileAvatarPreview']) {
+            const img = document.getElementById(id);
+            if (src) img.src = src; else img.removeAttribute('src');
+            img.classList.toggle('hidden', !src);
+        }
+    }
+
+    // Centre-crops to a 160px square JPEG so the stored picture stays a few KB.
+    async uploadAvatar(file) {
+        if (!file) return;
+        try {
+            const bitmap = await createImageBitmap(file);
+            const canvas = document.createElement('canvas');
+            canvas.width = canvas.height = 160;
+            const side = Math.min(bitmap.width, bitmap.height);
+            canvas.getContext('2d').drawImage(bitmap, (bitmap.width - side) / 2, (bitmap.height - side) / 2, side, side, 0, 0, 160, 160);
+            await this.saveAvatar(canvas.toDataURL('image/jpeg', 0.85));
+        } catch (err) {
+            alert('Could not read that picture. Please choose a PNG, JPEG or WebP image.');
+        }
+        document.getElementById('avatarFile').value = '';
+    }
+
+    async saveAvatar(avatar) {
+        try {
+            const user = await window.dataStore.setAvatar(avatar);
+            window.authManager.session.avatar = user.avatar;
+            this.showAvatar(user.avatar);
+        } catch (err) {
+            alert(err.message || 'Could not save your picture.');
+        }
+    }
+
     async renderStudentHistory() {
         const mustChange = !!window.authManager.getCurrentUser()?.mustChangePassword;
         document.getElementById('mustChangeNotice').classList.toggle('hidden', !mustChange);
-        if (mustChange) document.getElementById('studentPasswordPanel').open = true;
+        if (mustChange) this.toggleProfileSettings(true);
         const results = await window.dataStore.getResultsForStudent();
         this.renderStudentDashboard(results);
         const container = document.getElementById('studentPastResultsList');

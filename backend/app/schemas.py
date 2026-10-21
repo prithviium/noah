@@ -73,6 +73,7 @@ class UserOut(BaseModel):
     adminName: str | None = None
     owner: bool = False
     mustChangePassword: bool = False
+    avatar: str | None = None
 
 
 class AuthConfig(BaseModel):
@@ -275,6 +276,11 @@ class AuditOut(BaseModel):
 class PasswordChange(BaseModel):
     current: str = Field(max_length=200)
     new: str = Field(min_length=8, max_length=72)
+
+
+class AvatarIn(BaseModel):
+    # None removes the picture.
+    avatar: str | None = Field(default=None, max_length=100_000, pattern=r"^data:image/jpeg;base64,[A-Za-z0-9+/=]+$")
 
 
 class TemporaryPasswordOut(BaseModel):

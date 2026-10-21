@@ -12,7 +12,7 @@ from app.deps import get_current_principal, require_student, Principal
 from app.models import Teacher, User
 from app import ratelimit
 from app.schemas import (
-    AdminLoginRequest, AuthConfig, LoginRequest, PasswordChange, StudentSignupRequest, TeacherLoginRequest,
+    AdminLoginRequest, AuthConfig, AvatarIn, LoginRequest, PasswordChange, StudentSignupRequest, TeacherLoginRequest,
     TokenResponse, UserOut,
 )
 from app.security import DUMMY_HASH, create_access_token, hash_password, verify_password
@@ -46,6 +46,7 @@ def _student_user_out(user: User) -> UserOut:
         studentId=user.student_id,
         gradeLevel=user.grade_level,
         mustChangePassword=bool(user.must_change_password),
+        avatar=user.avatar,
     )
 
 
@@ -167,6 +168,13 @@ def change_password(payload: PasswordChange, db: Session = Depends(get_db), stud
     student.hashed_password = hash_password(payload.new)
     student.must_change_password = False
     db.commit()
+
+
+@router.put("/avatar", response_model=UserOut)
+def set_avatar(payload: AvatarIn, db: Session = Depends(get_db), student: User = Depends(require_student)):
+    student.avatar = payload.avatar
+    db.commit()
+    return _student_user_out(student)
 
 
 @router.get("/me", response_model=UserOut)

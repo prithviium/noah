@@ -32,6 +32,8 @@ class User(Base):
     consent_at = Column(DateTime, nullable=True)
     # Set when a teacher issues a temporary password; cleared when the student picks their own.
     must_change_password = Column(Boolean, nullable=True, default=False)
+    # Profile picture as a small JPEG data URL (the browser shrinks it before upload).
+    avatar = Column(Text, nullable=True)
 
     results = relationship("Result", back_populates="student", cascade="all, delete-orphan")
 

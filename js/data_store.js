@@ -126,6 +126,10 @@ class DataStore {
         return this._fetch('/auth/change-password', { method: 'POST', body: JSON.stringify({ current, new: newPassword }) });
     }
 
+    setAvatar(avatar) {
+        return this._fetch('/auth/avatar', { method: 'PUT', body: JSON.stringify({ avatar }) });
+    }
+
     getTeachers() {
         return this._fetch('/teachers');
     }
