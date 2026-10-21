@@ -105,3 +105,24 @@ def test_answers_are_recorded_and_a_teacher_can_adjust_a_grade():
     second = client.get(f"/api/results/{rid}/answers", headers=ADMIN).json()[1]
     assert second["originalScore"] == before and second["score"] == 10 and second["status"] == "correct"
     assert client.get("/api/results/mine", headers=h).json()[0]["score"] == adjusted["score"]
+
+
+def test_gemini_failure_is_retried_then_flagged_as_fallback(monkeypatch):
+    from types import SimpleNamespace
+    from app.routers import attempts
+
+    calls = []
+    monkeypatch.setattr(attempts, "settings", SimpleNamespace(gemini_api_key="x"))
+    monkeypatch.setattr(attempts, "evaluate_answer_llm", lambda q, t: calls.append(t))  # always fails -> None
+
+    h, pid = student(9), paper()
+    a = client.post("/api/attempts", headers=h, json={"paperId": pid}).json()["attemptId"]
+    grade(h, a, 0)
+    grade(h, a, 1, "   ")  # empty answer: the LLM is skipped by design, so not a failure
+    assert len(calls) == 3  # question 0 tried twice, the blank answer once
+    rid = client.post(f"/api/attempts/{a}/finish", headers=h).json()["id"]
+
+    graders = [x["grader"] for x in client.get(f"/api/results/{rid}/answers", headers=ADMIN).json()]
+    assert graders == ["fallback", "keyword"]
+    mine = [r for r in client.get("/api/results", headers=ADMIN).json() if r["id"] == rid][0]
+    assert mine["fallbackGraded"] is True

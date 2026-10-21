@@ -39,7 +39,7 @@ def summarize(answers: list[AttemptAnswer]) -> dict:
     )
 
 
-def to_out(r: Result) -> ResultOut:
+def to_out(r: Result, fallback_graded: bool = False) -> ResultOut:
     return ResultOut(
         id=r.id,
         studentId=r.student_id,
@@ -57,6 +57,7 @@ def to_out(r: Result) -> ResultOut:
         strugglingTopics=r.struggling_topics,
         pronunciationNote=r.pronunciation_note,
         status=r.status,
+        fallbackGraded=fallback_graded,
     )
 
 
@@ -64,7 +65,12 @@ def to_out(r: Result) -> ResultOut:
 def list_all_results(db: Session = Depends(get_db), _: Principal = Depends(require_admin)):
     # shortcut: newest 2000 only, upgrade to paging by class when a school outgrows it
     results = db.query(Result).order_by(Result.created_at.desc()).limit(2000).all()
-    return [to_out(r) for r in results]
+    flagged = {
+        rid for (rid,) in db.query(ExamAttempt.result_id)
+        .join(AttemptAnswer, AttemptAnswer.attempt_id == ExamAttempt.id)
+        .filter(AttemptAnswer.grader == "fallback", ExamAttempt.result_id.isnot(None))
+    }
+    return [to_out(r, r.id in flagged) for r in results]
 
 
 @router.get("/mine", response_model=list[ResultOut])

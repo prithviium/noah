@@ -154,6 +154,8 @@ class ResultOut(BaseModel):
     strugglingTopics: list[str]
     pronunciationNote: str | None = None
     status: str
+    # Some answers were graded by the keyword matcher because Gemini failed.
+    fallbackGraded: bool = False
 
     class Config:
         from_attributes = True

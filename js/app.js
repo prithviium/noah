@@ -1473,7 +1473,7 @@ class AppController {
                         <td data-label="Test" class="py-4 pr-4">${this.esc(r.testTitle)}</td>
                         <td data-label="Date" class="num whitespace-nowrap py-4 pr-4 text-muted">${this.esc(this.when(r.date))}</td>
                         <td data-label="Score" class="num py-4 pr-4 ${r.score >= 80 ? 'text-ok' : r.score >= 60 ? 'text-ink' : 'text-muted'}">${this.esc(r.score)}%</td>
-                        <td data-label="Status" class="py-4 pr-4"><span class="pill ${r.status === 'Pass' ? 'pill-ok' : 'pill-bad'}">${this.esc(r.status)}</span></td>
+                        <td data-label="Status" class="py-4 pr-4"><span class="pill ${r.status === 'Pass' ? 'pill-ok' : 'pill-bad'}">${this.esc(r.status)}</span>${r.fallbackGraded ? '<span class="pill pill-accent ml-1">Check grading</span>' : ''}</td>
                         <td data-label="Struggling topics" class="py-4 pr-4 text-xs text-muted">${this.esc(r.strugglingTopics.join(', ') || 'None')}</td>
                         <td data-label="Audio clarity" class="py-4 pr-4 text-xs ${note.includes('FLAGGED') ? 'text-bad' : 'text-muted'}">${this.esc(note)}</td>
                         <td data-label="" class="py-2 text-right"><button type="button" data-review-result="${this.esc(r.id)}" class="btn btn-outline btn-sm" aria-expanded="false">Review</button></td>
@@ -1736,7 +1736,7 @@ class AppController {
 
     answersHtml(resultId, answers, admin) {
         if (!answers.length) return '<p class="py-3 text-xs text-muted">No answers recorded.</p>';
-        const graders = { llm: 'Gemini', keyword: 'Keyword matcher' };
+        const graders = { llm: 'Gemini', keyword: 'Keyword matcher', fallback: 'Keyword matcher (Gemini was unavailable, check this grade)' };
         return `<div class="py-2">${answers.map(a => {
             const adjusted = a.originalScore != null;
             const said = a.transcript == null

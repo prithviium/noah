@@ -120,7 +120,7 @@ class AttemptAnswer(Base):
     question_text = Column(Text, nullable=True)
     transcript = Column(Text, nullable=True)
     feedback = Column(Text, nullable=True)
-    grader = Column(String, nullable=True)  # "llm" or "keyword"
+    grader = Column(String, nullable=True)  # "llm", "keyword" (no Gemini key), or "fallback" (Gemini failed)
     confidence = Column(Float, nullable=True)
     # A teacher's correction. `score` stays what the grader gave, so the
     # original is never lost; everything downstream reads final_score.

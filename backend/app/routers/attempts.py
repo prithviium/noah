@@ -142,8 +142,14 @@ def grade_question(
         ratelimit.hit(db, f"grade:{student.id}", *GRADE_LIMIT)
 
         # The rubric is read server-side from the DB — never trust a client-supplied one.
+        # With Gemini configured, a failure is retried once and then recorded as
+        # "fallback" so a teacher can see which answers got the weaker grader.
+        # (An empty answer skips the LLM by design and is not a failure.)
+        llm_expected = using_llm and bool(payload.transcript.strip())
         graded = evaluate_answer_llm(question, payload.transcript)
-        grader = "llm" if graded else "keyword"
+        if graded is None and llm_expected:
+            graded = evaluate_answer_llm(question, payload.transcript)
+        grader = "llm" if graded else "fallback" if llm_expected else "keyword"
         graded = graded or evaluate_answer(question, payload.transcript)
     finally:
         if using_llm:
