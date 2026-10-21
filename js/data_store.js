@@ -90,10 +90,10 @@ class DataStore {
         return this._fetch('/attempts', { method: 'POST', body: JSON.stringify({ paperId }) });
     }
 
-    gradeAnswer(attemptId, questionIndex, transcript, retryCount) {
+    gradeAnswer(attemptId, questionIndex, transcript, retryCount, sttConfidence = null) {
         return this._fetch(`/attempts/${attemptId}/questions/${questionIndex}/grade`, {
             method: 'POST',
-            body: JSON.stringify({ transcript, retryCount })
+            body: JSON.stringify({ transcript, retryCount, sttConfidence })
         });
     }
 

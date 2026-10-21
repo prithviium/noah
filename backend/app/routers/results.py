@@ -106,6 +106,7 @@ def _review(a: AttemptAnswer, admin: bool) -> AnswerReviewOut:
         overrideReason=a.override_reason,
         grader=a.grader if admin else None,
         confidence=a.confidence if admin else None,
+        sttConfidence=a.stt_confidence if admin else None,
     )
 
 

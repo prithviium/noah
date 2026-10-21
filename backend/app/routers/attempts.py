@@ -168,6 +168,7 @@ def grade_question(
         feedback=graded["feedback"],
         grader=grader,
         confidence=graded["confidence"],
+        stt_confidence=payload.sttConfidence,
     ))
     try:
         db.commit()
@@ -194,15 +195,21 @@ def finish_attempt(attempt_id: str, db: Session = Depends(get_db), student: User
     if len(answers) < attempt.question_count:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Answer every question before finishing")
 
-    # The retry counts come from the client and only colour this soft note;
-    # they never touch the score.
-    total_retries = sum(a.retry_count or 0 for a in answers)
-    if total_retries >= 3:
-        note = "FLAGGED: Low audio clarity / multiple retries triggered during spoken responses."
-    elif total_retries >= 1:
-        note = "Soft clarity note: Slight background noise or soft enunciation detected."
+    # How well the browser's speech recogniser understood the spoken answers.
+    # Client-reported and it only colours this note; it never touches a score.
+    # It measures recognition, not pronunciation: a low value means the
+    # transcript the grader saw may not be what the student said.
+    spoken = [a.stt_confidence for a in answers if a.stt_confidence is not None]
+    if not spoken:
+        note = "No spoken answers were measured (typed, or the browser gave no recognition scores)."
     else:
-        note = "Vocal clarity and pacing within expected parameters."
+        avg = round(100 * sum(spoken) / len(spoken))
+        if avg < 60:
+            note = f"FLAGGED: Speech recognised poorly (average {avg}%). Transcripts may not match what was said; review the answers."
+        elif avg < 80:
+            note = f"Speech recognised moderately (average {avg}%). Some transcripts may be inaccurate."
+        else:
+            note = f"Speech recognised clearly (average {avg}%)."
 
     result = Result(
         student_user_id=student.id,

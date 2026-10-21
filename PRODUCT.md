@@ -8,7 +8,7 @@ web
 
 ## Users
 Three roles, all confirmed. Students sit oral exams with NOAH, answering aloud to a spoken question in a fixed window.
-Teachers (the institute admin) upload test papers and review each student's result, struggling topics and audio-clarity
+Teachers (the institute admin) upload test papers and review each student's result, struggling topics and speech-recognition
 notes. Academicians and institute leaders judge the product and how rigorously it examines, so trust, fairness and
 legibility matter as much as polish.
 

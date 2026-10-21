@@ -126,3 +126,24 @@ def test_gemini_failure_is_retried_then_flagged_as_fallback(monkeypatch):
     assert graders == ["fallback", "keyword"]
     mine = [r for r in client.get("/api/results", headers=ADMIN).json() if r["id"] == rid][0]
     assert mine["fallbackGraded"] is True
+
+
+def test_clarity_note_comes_from_recogniser_confidence_not_retries():
+    h, pid = student(10), paper()
+    a = client.post("/api/attempts", headers=h, json={"paperId": pid}).json()["attemptId"]
+    spoken = lambda i, conf: client.post(f"/api/attempts/{a}/questions/{i}/grade", headers=h,
+                                         json={"transcript": "a cell is the unit of life", "retryCount": 9, "sttConfidence": conf})
+    assert spoken(0, 1.5).status_code == 422  # out of range
+    assert spoken(0, 0.4).status_code == 200
+    assert spoken(1, 0.5).status_code == 200  # lots of retries, but the note ignores them
+    result = client.post(f"/api/attempts/{a}/finish", headers=h).json()
+    assert result["pronunciationNote"].startswith("FLAGGED") and "45%" in result["pronunciationNote"]
+
+    admin_view = client.get(f"/api/results/{result['id']}/answers", headers=ADMIN).json()
+    assert admin_view[0]["sttConfidence"] == 0.4
+    assert client.get(f"/api/results/{result['id']}/answers", headers=h).json()[0]["sttConfidence"] is None
+
+    typed = student(11)
+    b = client.post("/api/attempts", headers=typed, json={"paperId": pid}).json()["attemptId"]
+    grade(typed, b, 0), grade(typed, b, 1)
+    assert "No spoken answers" in client.post(f"/api/attempts/{b}/finish", headers=typed).json()["pronunciationNote"]

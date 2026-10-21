@@ -122,6 +122,7 @@ class AttemptAnswer(Base):
     feedback = Column(Text, nullable=True)
     grader = Column(String, nullable=True)  # "llm", "keyword" (no Gemini key), or "fallback" (Gemini failed)
     confidence = Column(Float, nullable=True)
+    stt_confidence = Column(Float, nullable=True)  # speech recogniser's score, client-reported
     # A teacher's correction. `score` stays what the grader gave, so the
     # original is never lost; everything downstream reads final_score.
     override_score = Column(Integer, nullable=True)

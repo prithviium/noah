@@ -177,6 +177,8 @@ class AttemptGradeRequest(BaseModel):
     # grader (LLM cost) — a spoken answer is nowhere near this long.
     transcript: str = Field(max_length=4000)
     retryCount: int = Field(default=0, ge=0, le=10)
+    # The browser's speech recogniser's own score for a spoken answer; absent for typed ones.
+    sttConfidence: float | None = Field(default=None, ge=0, le=1)
 
 
 class AttemptStatusOut(BaseModel):
@@ -206,6 +208,7 @@ class AnswerReviewOut(BaseModel):
     # Admin only.
     grader: str | None = None
     confidence: float | None = None
+    sttConfidence: float | None = None
 
 
 class AnswerOverride(BaseModel):

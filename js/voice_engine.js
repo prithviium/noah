@@ -118,6 +118,8 @@ class VoiceEngine {
             stopping: false,
             committed: '',
             sessionText: '',
+            confidences: [],
+            sessionConfidences: [],
             problems: 0,
             fastRestarts: 0,
             lastStart: 0,
@@ -152,6 +154,8 @@ class VoiceEngine {
             // With continuous=true, event.results holds every result of this
             // session (finals plus the trailing interim).
             cap.sessionText = Array.from(event.results).map(r => r[0].transcript).join(' ');
+            // Only finalised segments carry a real confidence (interim ones report 0).
+            cap.sessionConfidences = Array.from(event.results).filter(r => r.isFinal && r[0].confidence > 0).map(r => r[0].confidence);
             if (cap.onInterim) cap.onInterim(this._captureText());
         };
 
@@ -179,6 +183,8 @@ class VoiceEngine {
             // Carry this session's text forward whether we restart or stop.
             cap.committed = this._join(cap.committed, cap.sessionText);
             cap.sessionText = '';
+            cap.confidences.push(...cap.sessionConfidences);
+            cap.sessionConfidences = [];
 
             if (cap.active && !cap.stopping) {
                 const now = Date.now();
@@ -210,6 +216,13 @@ class VoiceEngine {
             // which case try again shortly.
             if (!this.isListening) setTimeout(() => this._startRecognition(cap), 250);
         }
+    }
+
+    // How sure the speech recogniser was of the last capture (0-1), or null when
+    // it reported nothing, e.g. nothing was said or the browser gives no scores.
+    captureConfidence() {
+        const all = this._cap ? [...this._cap.confidences, ...this._cap.sessionConfidences] : [];
+        return all.length ? all.reduce((a, b) => a + b, 0) / all.length : null;
     }
 
     // Ends the capture and resolves with everything heard, including text the

@@ -1114,15 +1114,17 @@ class AppController {
 
         const voice = window.voiceEngine;
         const heard = voice ? await voice.finishCapture() : '';
+        const confidence = voice ? voice.captureConfidence() : null;
         if (!s.active || token !== s.token) return;
 
         // Typed text is a deliberate edit, so it wins over the live transcript.
         const typed = document.getElementById('kioskTextInput').value.trim();
-        this.gradeKioskAnswer(token, typed || (heard || s.spoken || '').trim());
+        // Typed text has no recogniser confidence to report.
+        this.gradeKioskAnswer(token, typed || (heard || s.spoken || '').trim(), typed ? null : confidence);
     }
 
     // The 2.5s "evaluating" pause is deliberate UX pacing, not processing time.
-    gradeKioskAnswer(token, transcript) {
+    gradeKioskAnswer(token, transcript, sttConfidence = null) {
         const s = this.examSession;
         const qIndex = s.currentQuestionIndex;
         s.pendingAnswer = transcript;
@@ -1138,7 +1140,7 @@ class AppController {
             if (!s.active || token !== s.token) return;
             let gradeResult;
             try {
-                gradeResult = await window.dataStore.gradeAnswer(s.attemptId, qIndex, transcript, s.micProblems);
+                gradeResult = await window.dataStore.gradeAnswer(s.attemptId, qIndex, transcript, s.micProblems, sttConfidence);
             } catch (err) {
                 if (!s.active || token !== s.token) return;
                 // Nothing is graded locally: if the server never recorded this
@@ -1475,7 +1477,7 @@ class AppController {
                         <td data-label="Score" class="num py-4 pr-4 ${r.score >= 80 ? 'text-ok' : r.score >= 60 ? 'text-ink' : 'text-muted'}">${this.esc(r.score)}%</td>
                         <td data-label="Status" class="py-4 pr-4"><span class="pill ${r.status === 'Pass' ? 'pill-ok' : 'pill-bad'}">${this.esc(r.status)}</span>${r.fallbackGraded ? '<span class="pill pill-accent ml-1">Check grading</span>' : ''}</td>
                         <td data-label="Struggling topics" class="py-4 pr-4 text-xs text-muted">${this.esc(r.strugglingTopics.join(', ') || 'None')}</td>
-                        <td data-label="Audio clarity" class="py-4 pr-4 text-xs ${note.includes('FLAGGED') ? 'text-bad' : 'text-muted'}">${this.esc(note)}</td>
+                        <td data-label="Speech recognition" class="py-4 pr-4 text-xs ${note.includes('FLAGGED') ? 'text-bad' : 'text-muted'}">${this.esc(note)}</td>
                         <td data-label="" class="py-2 text-right"><button type="button" data-review-result="${this.esc(r.id)}" class="btn btn-outline btn-sm" aria-expanded="false">Review</button></td>
                     </tr>
                     <tr id="review-${this.esc(r.id)}" class="hidden border-b border-line"><td colspan="8"></td></tr>`;
@@ -1755,6 +1757,7 @@ class AppController {
                 ${adjusted ? `<p class="mt-1 text-xs text-muted">Reason: ${this.esc(a.overrideReason)}</p>` : ''}
                 ${admin ? `
                 <p class="mt-2 text-xs text-muted">Graded by ${this.esc(graders[a.grader] || 'unknown (before grading was recorded)')}${a.confidence != null ? ` · confidence ${Math.round(a.confidence * 100)}%` : ''}</p>
+                ${a.sttConfidence != null ? `<p class="text-xs ${a.sttConfidence < 0.6 ? 'text-bad' : 'text-muted'}">Speech recognised at ${Math.round(a.sttConfidence * 100)}%${a.sttConfidence < 0.6 ? ' (the transcript may be wrong, check it before trusting this grade)' : ''}</p>` : ''}
                 <div class="mt-2 flex flex-wrap items-center gap-2">
                     <input type="number" min="0" max="${this.esc(a.maxScore)}" value="${this.esc(a.score)}" class="field field-rect w-24" aria-label="New score for question ${a.questionIndex + 1}">
                     <input type="text" maxlength="500" placeholder="Reason for the change" class="field field-rect min-w-[12rem] flex-1" aria-label="Reason for question ${a.questionIndex + 1}">
