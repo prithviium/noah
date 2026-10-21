@@ -89,6 +89,16 @@ PRODUCT.md, DESIGN.md   product context and the design system
 - Login, signup, admin login, starting an exam and grading are rate limited, with the counters stored in the database so they hold on serverless hosting. Set `TRUSTED_PROXY_HOPS` if you deploy behind reverse proxies other than Vercel.
 - The admin passkey is one shared secret, not per-person accounts.
 
+## Student data and privacy
+
+What leaves your server, and where it goes:
+
+- **Voice:** the browser's speech service turns speech into text (in Chrome, Google runs it). NOAH never receives or stores audio.
+- **Answers:** with `GEMINI_API_KEY` set, each transcript is sent to Google's Gemini API to be graded. Check the terms of your Gemini plan for how Google may use that data before turning it on for real students.
+- **Stored:** name, student ID, class, email, a password hash, every transcript with its grade and feedback, results, and the integrity log. Teachers can read all of it.
+- **Consent:** signup requires accepting a plain-language notice, and the time is saved on the account (`consent_at`). Accounts created before this feature have no consent time. For students who are minors, getting a parent's or guardian's permission is the school's responsibility, not something this form replaces.
+- **Deletion:** a teacher can delete a student from their dashboard. This erases the account, results, answers, transcripts, integrity log and retake approvals. There is no student self-service delete or data export yet.
+
 ## Browser support
 
 Voice answers need a Chromium-based browser (Chrome, Edge). Other browsers can still take exams by typing; NOAH tells the student so before the first question.

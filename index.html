@@ -487,6 +487,24 @@
                     <input type="text" id="signupCode" autocomplete="off" maxlength="100" placeholder="From your teacher" class="field">
                 </div>
 
+                <div class="text-xs text-muted">
+                    <label class="flex items-start gap-3">
+                        <input type="checkbox" id="signupConsent" required class="mt-0.5 h-5 w-5 shrink-0 accent-[var(--color-accent)]">
+                        <span>I understand how NOAH uses my voice and my answers, as explained below.</span>
+                    </label>
+                    <details class="mt-2 pl-8">
+                        <summary class="cursor-pointer text-ink-soft">What NOAH does with your data</summary>
+                        <ul class="mt-2 list-disc space-y-1.5 pl-4">
+                            <li>Your voice is turned into text by your browser's speech service (in Chrome, that service is run by Google). NOAH does not record or keep any audio.</li>
+                            <li>Your answers are kept as text, and your teacher can read them with your scores.</li>
+                            <li>If an AI grader is switched on, your answers are also sent to Google's Gemini service to be marked.</li>
+                            <li>NOAH also keeps your name, student ID, class and email.</li>
+                            <li>During an exam, leaving full screen, switching tabs and pasting text are noted for your teacher.</li>
+                            <li>Your teacher can delete your account and everything stored about you.</li>
+                        </ul>
+                    </details>
+                </div>
+
                 <button type="submit" class="btn btn-primary mt-2 w-full">Create Account &amp; Enter Portal</button>
                 <button type="button" id="showStudentLoginBtn" class="mx-auto flex min-h-11 items-center text-xs text-muted transition hover:text-ink">Already have an account? Log in</button>
             </form>

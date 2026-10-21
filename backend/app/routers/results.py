@@ -6,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.deps import get_current_principal, require_admin, require_student, Principal
-from app.models import AttemptAnswer, AttemptEvent, ExamAttempt, Result, User
+from app.models import AttemptAnswer, AttemptEvent, ExamAttempt, Result, RetakeApproval, User
 from app.schemas import AnswerOverride, AnswerReviewOut, AttemptEventOut, ResultOut, StudentOut
 
 router = APIRouter(prefix="/api/results", tags=["results"])
@@ -172,3 +172,19 @@ def adjust_answer(
     db.commit()
     db.refresh(result)
     return to_out(result)
+
+
+@router.delete("/students/{user_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_student(user_id: str, db: Session = Depends(get_db), _: Principal = Depends(require_admin)):
+    """Erases a student and everything held about them: account, results,
+    every graded answer with its transcript, the integrity log and retake approvals."""
+    user = db.get(User, user_id)
+    if user is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Student not found")
+    # Attempts have no relationship from User, and deleting through the ORM
+    # (not a bulk query) is what cascades to their answers and events.
+    for attempt in db.query(ExamAttempt).filter(ExamAttempt.student_user_id == user_id):
+        db.delete(attempt)
+    db.query(RetakeApproval).filter(RetakeApproval.student_user_id == user_id).delete()
+    db.delete(user)  # cascades to their results
+    db.commit()

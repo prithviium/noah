@@ -1,4 +1,5 @@
 import secrets
+from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import and_, func, or_
@@ -46,6 +47,8 @@ def _student_user_out(user: User) -> UserOut:
 
 @router.post("/signup", response_model=TokenResponse)
 def signup(payload: StudentSignupRequest, request: Request, db: Session = Depends(get_db)):
+    if not payload.consent:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Please accept the privacy notice to create an account")
     signup_key = f"signup:ip:{ratelimit.client_ip(request)}"
     ratelimit.check(db, signup_key, *SIGNUP_IP_LIMIT)
     if settings.student_signup_code and not secrets.compare_digest(
@@ -70,6 +73,7 @@ def signup(payload: StudentSignupRequest, request: Request, db: Session = Depend
         student_name=payload.student_name,
         student_id=payload.student_id,
         grade_level=payload.grade_level,
+        consent_at=datetime.utcnow(),
     )
     db.add(user)
     # Counted in the same commit as the new account.

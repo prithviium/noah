@@ -28,6 +28,8 @@ class User(Base):
     student_id = Column(String, nullable=False)
     grade_level = Column(String, nullable=False)
     created_at = Column(DateTime, default=datetime.utcnow)
+    # When the student accepted the privacy notice at signup. Null for accounts made before it existed.
+    consent_at = Column(DateTime, nullable=True)
 
     results = relationship("Result", back_populates="student", cascade="all, delete-orphan")
 

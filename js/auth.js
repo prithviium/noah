@@ -43,7 +43,7 @@ class AuthManager {
         }
     }
 
-    async signupStudent(email, password, name, studentId, gradeLevel, signupCode = '') {
+    async signupStudent(email, password, name, studentId, gradeLevel, signupCode = '', consent = false) {
         const res = await window.dataStore._fetch('/auth/signup', {
             method: 'POST',
             body: JSON.stringify({
@@ -52,7 +52,8 @@ class AuthManager {
                 student_name: name,
                 student_id: studentId,
                 grade_level: gradeLevel,
-                signup_code: signupCode
+                signup_code: signupCode,
+                consent
             })
         });
         window.dataStore.setToken(res.token);

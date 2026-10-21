@@ -21,7 +21,7 @@ def student(n):
 
 def _signup(n):
     r = client.post("/api/auth/signup", json=dict(
-        email=f"s{n}@x.com", password="password1", student_name=f"S{n}", student_id=str(n), grade_level="Class 5"))
+        email=f"s{n}@x.com", password="password1", student_name=f"S{n}", student_id=str(n), grade_level="Class 5", consent=True))
     assert r.status_code == 200, r.text
     return {"Authorization": "Bearer " + r.json()["token"]}
 
@@ -196,3 +196,32 @@ def test_integrity_events_are_logged_for_teachers_only_and_counted():
     listed = [r for r in client.get("/api/results", headers=ADMIN).json() if r["id"] == rid][0]
     assert listed["integrityFlags"] == 2
     assert client.get("/api/results/mine", headers=h).json()[0]["integrityFlags"] == 0
+
+
+def test_signup_needs_consent_and_a_teacher_can_erase_a_student():
+    from app.database import SessionLocal
+    from app.models import AttemptAnswer, AttemptEvent, ExamAttempt, Result, User
+
+    body = dict(email="gone@x.com", password="password1", student_name="Gone", student_id="99", grade_level="Class 5")
+    assert client.post("/api/auth/signup", json=body).status_code == 400  # no consent given
+    # signups are rate limited, so reuse a student who already exists for the erase check
+    h, pid = student(1), paper(1)
+    me = client.get("/api/auth/me", headers=h).json()
+    a = client.post("/api/attempts", headers=h, json={"paperId": pid}).json()["attemptId"]
+    grade(h, a, 0)
+    client.post(f"/api/attempts/{a}/events", headers=h, json={"kind": "paste"})
+    client.post(f"/api/attempts/{a}/finish", headers=h)
+    with SessionLocal() as db:
+        user = db.query(User).filter(User.email == me["email"]).one()
+        uid = user.id
+        assert user.consent_at is not None
+
+    assert client.delete(f"/api/results/students/{uid}", headers=h).status_code == 403
+    assert client.delete(f"/api/results/students/{uid}", headers=ADMIN).status_code == 204
+    assert client.delete(f"/api/results/students/{uid}", headers=ADMIN).status_code == 404
+    with SessionLocal() as db:
+        for model, col in [(User, User.id), (Result, Result.student_user_id), (ExamAttempt, ExamAttempt.student_user_id)]:
+            assert db.query(model).filter(col == uid).count() == 0
+        assert db.query(AttemptAnswer).filter(AttemptAnswer.attempt_id == a).count() == 0
+        assert db.query(AttemptEvent).filter(AttemptEvent.attempt_id == a).count() == 0
+    _students.pop(1)  # the account is gone; later tests sign up afresh

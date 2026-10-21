@@ -373,7 +373,7 @@ class AppController {
                 const code = document.getElementById('signupCode').value.trim();
                 await this.withPending(studentSignupForm, 'Creating account…', async () => {
                     try {
-                        await window.authManager.signupStudent(email, password, name, id, grade, code);
+                        await window.authManager.signupStudent(email, password, name, id, grade, code, document.getElementById('signupConsent').checked);
                         this.updateUserAuthHeaderUI();
                         this.playCinematicLoginTransition('student-kiosk');
                     } catch (err) {
@@ -1666,6 +1666,13 @@ class AppController {
                     <p class="text-sm text-muted">A PDF summary of ${this.esc(student.name)}'s performance.</p>
                 </div>
                 <button type="button" id="adminReportBtn" class="btn btn-primary btn-sm">Download report (PDF)</button>
+            </div>
+            <div class="dash-card mt-4 flex flex-wrap items-center justify-between gap-3">
+                <div>
+                    <h4 class="eyebrow mb-1">Delete student</h4>
+                    <p class="text-sm text-muted">Erases the account, every result and all saved answers. This cannot be undone.</p>
+                </div>
+                <button type="button" id="adminDeleteStudentBtn" class="btn btn-danger btn-sm">Delete ${this.esc(student.name)}</button>
             </div>`;
         tools.onclick = async (e) => {
             const retake = e.target.closest('[data-retake]');
@@ -1678,6 +1685,18 @@ class AppController {
                     alert(err.message || 'Could not update the retake approval.');
                 }
                 this.renderAdminStudentTools(student);
+                return;
+            }
+            if (e.target.closest('#adminDeleteStudentBtn')) {
+                if (!student.userId || !confirm(`Delete ${student.name} (${student.id}) and everything stored about them? This cannot be undone.`)) return;
+                try {
+                    await window.dataStore.deleteStudent(student.userId);
+                    tools.remove();
+                    await this.renderStaffDashboard();
+                    this.toggleAdminStudentPage(true);
+                } catch (err) {
+                    alert(`Could not delete the student: ${err.message}`);
+                }
                 return;
             }
             if (e.target.closest('#adminReportBtn')) {

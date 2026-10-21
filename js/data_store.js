@@ -114,6 +114,10 @@ class DataStore {
         return this._fetch('/results');
     }
 
+    deleteStudent(userId) {
+        return this._fetch(`/results/students/${encodeURIComponent(userId)}`, { method: 'DELETE' });
+    }
+
     getStudents() {
         return this._fetch('/results/students');
     }

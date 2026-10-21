@@ -24,6 +24,8 @@ class StudentSignupRequest(BaseModel):
     student_id: str = Field(min_length=1, max_length=40)
     grade_level: str = Field(min_length=1, max_length=40)
     signup_code: str = Field(default="", max_length=100)
+    # The student accepted the privacy notice shown on the signup form.
+    consent: bool = False
 
     _email = field_validator("email", mode="after")(lambda cls, v: _lower(v))
 
