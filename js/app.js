@@ -724,7 +724,13 @@ class AppController {
         panel.classList.toggle('hidden', !open);
         toggle.setAttribute('aria-expanded', String(open));
         toggle.textContent = open ? 'Hide dashboard' : 'Dashboard';
-        if (open) this.revealIn(panel);
+        if (open && window.Motion && !this.prefersReducedMotion()) {
+            window.Motion.animate(
+                panel,
+                { clipPath: ['inset(0 0 100% 0)', 'inset(0 0 0% 0)'], opacity: [0, 1], y: [-12, 0] },
+                { duration: 0.7, ease: [0.22, 1, 0.36, 1] }
+            );
+        }
     }
 
     // Accuracy -> red / amber / green, interpolated between the dashboard tokens.
