@@ -23,6 +23,6 @@ with create_engine(url).begin() as conn:
     for stmt in statements:
         conn.execute(text(stmt))
         print("ok:", stmt)
-    rows = conn.execute(text("select relname, relrowsecurity from pg_class where relname = any(:t)"), {"t": ["users", "test_papers", "results", "exam_attempts", "attempt_answers", "rate_limit_events", "retake_approvals"]})
+    rows = conn.execute(text("select relname, relrowsecurity from pg_class where relname = any(:t)"), {"t": ["users", "test_papers", "results", "exam_attempts", "attempt_answers", "rate_limit_events", "retake_approvals", "attempt_events", "audit_log", "teachers"]})
     for name, on in rows:
         print(f"{name}: RLS {'on' if on else 'OFF'}")
