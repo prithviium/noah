@@ -130,15 +130,13 @@ class AppController {
 
         if (authModal) authModal.classList.add('hidden');
 
-        // Fade + scale out the hero text while NOAH's particle swarm expands.
+        // Fade + scale out the hero text.
         if (heroContent) {
             heroContent.style.pointerEvents = 'none';
             this.motionAnimate(heroContent, { opacity: [1, 0], scale: [1, 1.1] }, { duration: 0.5, ease: 'easeIn' });
         }
 
-        // The particle expansion (bloom explosion) drives the actual timing
-        // of this sequence via its own onComplete callback, instead of a
-        // second, independently-guessed setTimeout racing against it.
+        // Switch once the hero text has faded out.
         const finishSequence = () => {
             this.switchView(targetView);
 
@@ -149,11 +147,7 @@ class AppController {
             if (onComplete) onComplete();
         };
 
-        if (window.audioVisualizer) {
-            window.audioVisualizer.triggerHyperDriveExpansion(finishSequence);
-        } else {
-            finishSequence();
-        }
+        setTimeout(finishSequence, 500);
     }
 
     // --- Navigation & View Switching ---
@@ -178,10 +172,6 @@ class AppController {
         this.setActiveNav(viewName);
         this.revealIn(targetView);
         window.scrollTo({ top: 0, behavior: 'smooth' });
-
-        if (viewName === 'landing' && window.audioVisualizer) {
-            window.audioVisualizer.moveToContainer('ultronCanvasContainer');
-        }
 
         if (viewName === 'student-kiosk') {
             await this.renderSubjectAndPapers();
@@ -1381,9 +1371,6 @@ class AppController {
         document.getElementById('noahFullScreenKiosk').classList.add('hidden');
         this.hideKioskDialog();
         this.showFullscreenGate(false);
-        if (window.audioVisualizer) {
-            window.audioVisualizer.moveToContainer('ultronCanvasContainer');
-        }
         if (window.voiceEngine) {
             window.voiceEngine.stopListening();
             window.voiceEngine.stopSpeaking();

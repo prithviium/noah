@@ -64,8 +64,8 @@
 
     <main id="main" class="flex flex-grow flex-col">
 
-        <!-- 1. LANDING: copy on the left, NOAH's particle panel beside it — never behind it. -->
-        <section id="view-landing" class="view-panel mx-auto grid w-full max-w-6xl flex-grow items-center gap-10 px-5 py-10 sm:px-8 lg:min-h-[calc(100dvh-4rem)] lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-8 lg:py-0">
+        <!-- 1. LANDING -->
+        <section id="view-landing" class="view-panel mx-auto grid w-full max-w-6xl flex-grow items-center gap-10 px-5 py-10 sm:px-8 lg:min-h-[calc(100dvh-4rem)] lg:py-0">
 
             <div id="landingHeroContent" class="flex flex-col items-start gap-7">
 
@@ -78,9 +78,6 @@
                 </div>
             </div>
 
-            <div id="ultronCanvasContainer" class="relative h-[46dvh] w-full overflow-hidden glass rounded-frame md:h-[min(72dvh,640px)]">
-                <canvas id="ultronCanvas" class="block h-full w-full"></canvas>
-            </div>
         </section>
 
 
@@ -406,7 +403,7 @@
 
         <div class="mx-auto grid max-w-6xl items-start gap-8 px-5 py-8 sm:px-8 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-14">
             <div id="fullKioskParticleContainer" class="relative h-[34dvh] w-full overflow-hidden rounded-frame glass lg:sticky lg:top-24 lg:h-[calc(100dvh-10rem)]">
-                <!-- The particle canvas (#ultronCanvas) is re-parented here during an exam. -->
+                <canvas id="ultronCanvas" class="block h-full w-full"></canvas>
             </div>
 
             <div class="flex flex-col gap-9 lg:pt-4">

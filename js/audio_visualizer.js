@@ -190,25 +190,10 @@ class UltronParticleCore {
         }
     }
 
-    // Trigger Hyper-Drive Particle Swarm Expansion on Login / Portal Launch
-    triggerHyperDriveExpansion(onComplete) {
-        if (this.reducedMotion) {
-            this.setMode('idle');
-            if (onComplete) onComplete();
-            return;
-        }
-        this.params.targetScale = 70;
-        this.params.targetChaos = 2.2;
-        this.params.targetRotation = 3.2;
-
-        setTimeout(() => {
-            this.setMode('idle');
-            if (onComplete) onComplete();
-        }, 900);
-    }
-
     animate() {
         requestAnimationFrame(() => this.animate());
+        // The swarm only shows during an exam; don't render 16k particles while its panel is hidden.
+        if (this.container.getClientRects().length === 0) return;
 
         const delta = this.clock.getDelta();
         const time = this.reducedMotion ? 0 : this.clock.getElapsedTime() * this.SPEED_MULT;
