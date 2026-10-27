@@ -67,14 +67,15 @@
         <!-- 1. LANDING -->
         <section id="view-landing" class="view-panel mx-auto grid w-full max-w-6xl flex-grow items-center gap-10 px-5 py-10 sm:px-8 lg:min-h-[calc(100dvh-4rem)] lg:py-0">
 
-            <div id="landingHeroContent" class="flex flex-col items-start gap-7">
+            <div id="landingHeroContent" class="flex flex-col items-center gap-7 text-center">
 
                 <h1 data-reveal class="text-[clamp(3.5rem,12vw,6rem)] uppercase leading-[0.95] tracking-normal">NOAH</h1>
 
                 <p data-reveal class="max-w-[34ch] text-base text-ink-soft">Students answer aloud. NOAH grades what they explain.</p>
 
-                <div data-reveal>
-                    <button type="button" data-view-target="student-kiosk" class="btn btn-clear px-9">Launch Student Portal</button>
+                <div data-reveal class="flex flex-wrap justify-center gap-3">
+                    <button type="button" data-view-target="student-kiosk" class="btn btn-clear px-9">Student</button>
+                    <button type="button" data-view-target="staff-dashboard" class="btn btn-clear px-9">Admin</button>
                 </div>
             </div>
 
