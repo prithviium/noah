@@ -20,7 +20,23 @@ class AppController {
         // Wait for any stored login token to be validated against the backend
         // before binding events or rendering anything auth-dependent.
         await window.authManager.ready;
+        try {
+            await this.startUp();
+        } finally {
+            this.hideLoader();
+        }
+    }
 
+    // Takes the loading screen away once the font has loaded and the first view is ready.
+    async hideLoader() {
+        const loader = document.getElementById('siteLoader');
+        if (!loader) return;
+        try { await document.fonts.ready; } catch (e) { /* no font API: just hide it */ }
+        loader.classList.add('is-done');
+        setTimeout(() => loader.remove(), 500);
+    }
+
+    async startUp() {
         this.bindActionButtons();
         this.bindNavigationEvents();
         this.bindMobileNavToggle();

@@ -34,6 +34,13 @@
 </head>
 <body class="min-h-dvh flex flex-col text-ink">
 
+    <!-- Loading screen: removed by AppController.hideLoader() once the app is ready. -->
+    <div id="siteLoader" role="status" aria-live="polite" aria-label="Loading">
+        <span class="loader-word">Cognify</span>
+        <span class="loader-pixels" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+    </div>
+
+
     <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
 
     <a href="#main" class="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[60] focus:rounded-full focus:bg-ink focus:px-5 focus:py-3 focus:text-canvas">Skip to content</a>
