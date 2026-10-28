@@ -7,6 +7,7 @@
     <title>NOAH - AI Oral Examiner</title>
 
     <!-- Fonts: preconnected + linked directly so the font fetch never waits on the CSS fetch. -->
+    <link rel="preload" href="/fonts/HankenGrotesk-Variable.woff2" as="font" type="font/woff2" crossorigin>
     <link rel="preload" href="/fonts/DepartureMono-Regular.woff2" as="font" type="font/woff2" crossorigin>
 
     <!-- Design tokens, base styles and components + Tailwind utilities, built
@@ -90,7 +91,7 @@
 
             <div id="landingHeroContent" class="relative z-10 flex flex-col items-center gap-7 text-center">
 
-                <h1 data-reveal class="text-[clamp(3.5rem,12vw,6rem)] uppercase leading-[0.95] tracking-normal">NOAH</h1>
+                <h1 data-reveal class="font-mono text-[clamp(3.5rem,12vw,6rem)] font-normal uppercase leading-[0.95] tracking-normal">NOAH</h1>
 
                 <div data-reveal class="flex flex-wrap justify-center gap-3">
                     <button type="button" data-view-target="student-kiosk" class="btn btn-clear px-9">Student</button>
