@@ -495,6 +495,45 @@
     #siteLoader { transition: none; }
 }
 
+/* Landing backdrop: three ghosted words stacked behind "NOAH" (ask, listen,
+   grade: what NOAH does), plus pixel icons in glass chips. Pointer-inert. */
+.landing-bg {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    pointer-events: none;
+    user-select: none;
+    overflow: hidden;
+}
+.landing-word {
+    display: block;
+    font-size: clamp(5rem, 19vw, 15rem);
+    line-height: 0.82;
+    text-transform: uppercase;
+    color: rgb(0 0 0 / 0.055);
+    padding: 0 1.5%;
+    animation: landing-word-in 1s var(--ease-spring) both;
+}
+.landing-word:nth-child(2) { animation-delay: 0.1s; }
+.landing-word:nth-child(3) { animation-delay: 0.2s; }
+.landing-chip {
+    z-index: 1;
+    border-radius: 0.75rem;
+    animation: landing-float 9s ease-in-out infinite;
+}
+.landing-chip { --u: 3; }
+.landing-chip svg { width: calc(var(--w) * var(--u) * 1px); height: calc(var(--h) * var(--u) * 1px); }
+@media (min-width: 1024px) { .landing-chip { --u: 4; } }
+.landing-chip:nth-of-type(even) { animation-duration: 11s; }
+@keyframes landing-word-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes landing-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }
+@media (prefers-reduced-motion: reduce) {
+    .landing-word, .landing-chip { animation: none; }
+}
+
 @keyframes drift-a { to { transform: translate3d(7rem, 5rem, 0) scale(1.08); } }
 @keyframes drift-b { to { transform: translate3d(-6rem, 7rem, 0) scale(0.94); } }
 @keyframes drift-c { to { transform: translate3d(5rem, -6rem, 0) scale(1.1); } }
