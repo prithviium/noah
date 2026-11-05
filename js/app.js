@@ -36,6 +36,16 @@ class AppController {
         setTimeout(() => loader.remove(), 500);
     }
 
+    // ?embed=student|admin: NOAH shown inside the Cognify site. Opens straight to
+    // that role's sign-in and hides the chrome that would jump to the other role.
+    applyEmbedMode() {
+        const role = new URLSearchParams(location.search).get('embed');
+        if (role !== 'student' && role !== 'admin') return;
+        this.embedRole = role;
+        document.documentElement.dataset.embed = role;
+        this.switchView(role === 'admin' ? 'staff-dashboard' : 'student-kiosk');
+    }
+
     async startUp() {
         this.bindActionButtons();
         this.bindNavigationEvents();
@@ -46,6 +56,7 @@ class AppController {
         this.bindAdminEvents();
         this.bindReviewEvents();
         this.bindFileUploadEvents();
+        this.applyEmbedMode();
 
         this.updateUserAuthHeaderUI();
         await this.renderSubjectAndPapers();
@@ -444,6 +455,7 @@ class AppController {
         window.authManager.logout();
         this.updateUserAuthHeaderUI();
         this.switchView('landing');
+        if (this.embedRole) this.openAuthModal(this.embedRole === 'admin' ? 'admin' : 'student');
 
         // This is a single-page app, so the auth forms are never recreated —
         // without an explicit reset, a logged-out user's email/password stay

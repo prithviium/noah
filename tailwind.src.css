@@ -543,6 +543,12 @@
     .landing-word, .landing-chip { animation: none; }
 }
 
+/* Embedded in the Cognify site (?embed=student|admin): the host site supplies
+   the header, and each role lives on its own page there. */
+html[data-embed] header.glass-bar { display: none; }
+html[data-embed="student"] #view-landing [data-view-target="staff-dashboard"],
+html[data-embed="admin"] #view-landing [data-view-target="student-kiosk"] { display: none; }
+
 @keyframes drift-a { to { transform: translate3d(7rem, 5rem, 0) scale(1.08); } }
 @keyframes drift-b { to { transform: translate3d(-6rem, 7rem, 0) scale(0.94); } }
 @keyframes drift-c { to { transform: translate3d(5rem, -6rem, 0) scale(1.1); } }

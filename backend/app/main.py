@@ -48,7 +48,8 @@ app.include_router(results.router)
 app.include_router(retakes.router)
 
 
-# Same policy as vercel.json (which covers the statically served files).
+# NOAH may be framed only by the Cognify site (frame-ancestors; X-Frame-Options is
+# left off because it cannot name an allowed site). Same policy as vercel.json (which covers the statically served files).
 # Scripts: no inline handlers; the one inline script (the import map) is allowed
 # by hash, so editing it in index.html means updating the hash here and in
 # vercel.json. styles keep 'unsafe-inline' because the UI sets style attributes.
@@ -62,9 +63,8 @@ SECURITY_HEADERS = {
         "media-src 'self' blob:; "
         "connect-src 'self' https://cdn.jsdelivr.net https://unpkg.com https://cdnjs.cloudflare.com https://tessdata.projectnaptha.com; "
         "worker-src 'self' blob: https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/ https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/ https://cdn.jsdelivr.net/npm/tesseract.js@v5.1.1/; "
-        "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'"
+        "object-src 'none'; base-uri 'none'; form-action 'self'; frame-ancestors 'self' https://cognify-navigator.thinkitedtech.workers.dev https://cognifyinstitute.com https://www.cognifyinstitute.com http://localhost:*"
     ),
-    "X-Frame-Options": "DENY",
     "X-Content-Type-Options": "nosniff",
     "Referrer-Policy": "same-origin",
     "Strict-Transport-Security": "max-age=31536000; includeSubDomains",
