@@ -64,6 +64,10 @@ class AdminLoginRequest(BaseModel):
     passkey: str = Field(max_length=200)
 
 
+class CognifyLoginRequest(BaseModel):
+    access_token: str = Field(max_length=4096)
+
+
 class UserOut(BaseModel):
     role: str = "student"
     email: str | None = None

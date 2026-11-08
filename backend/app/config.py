@@ -42,6 +42,11 @@ class Settings(BaseSettings):
 
     # Optional: if unset, grading silently falls back to the keyword-based
     # grader instead of failing the app at startup.
+    # Cognify site's Supabase project (both values are public). When set, an admin
+    # signed in on the Cognify site is let in without a second sign-in.
+    supabase_url: str = ""
+    supabase_publishable_key: str = ""
+
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.6-flash"
 

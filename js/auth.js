@@ -85,6 +85,17 @@ class AuthManager {
         }
     }
 
+    // Admin signed in on the Cognify site: the backend verifies their Supabase session.
+    async loginWithCognify(accessToken) {
+        const res = await window.dataStore._fetch('/auth/cognify-login', {
+            method: 'POST',
+            body: JSON.stringify({ access_token: accessToken })
+        });
+        window.dataStore.setToken(res.token);
+        this.session = res.user;
+        return this.session;
+    }
+
     async loginAsTeacher(email, password) {
         try {
             const res = await window.dataStore._fetch('/auth/teacher-login', {

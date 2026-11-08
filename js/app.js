@@ -43,7 +43,44 @@ class AppController {
         if (role !== 'student' && role !== 'admin') return;
         this.embedRole = role;
         document.documentElement.dataset.embed = role;
-        this.switchView(role === 'admin' ? 'staff-dashboard' : 'student-kiosk');
+        if (role === 'admin') {
+            this.waitForCognifyLogin();
+            return;
+        }
+        this.switchView('student-kiosk');
+    }
+
+    // Inside the Cognify admin page the parent hands over the admin's Supabase
+    // session and the backend checks it, so there is no second sign-in. If nothing
+    // arrives, or it is rejected, the normal admin sign-in opens instead.
+    waitForCognifyLogin() {
+        const trusted = (origin) => [
+            'https://cognify-navigator.thinkitedtech.workers.dev',
+            'https://cognifyinstitute.com',
+            'https://www.cognifyinstitute.com'
+        ].includes(origin) || /^http:\/\/localhost(:\d+)?$/.test(origin);
+        let settled = false;
+        const finish = () => {
+            if (settled) return;
+            settled = true;
+            this.updateUserAuthHeaderUI();
+            this.switchView('staff-dashboard');
+        };
+        window.addEventListener('message', async (e) => {
+            if (settled || e.source !== window.parent || e.data?.type !== 'cognify-auth' || !trusted(e.origin)) return;
+            try {
+                await window.authManager.loginWithCognify(String(e.data.token || ''));
+            } catch (err) {
+                // not a Cognify admin: fall through to the sign-in form
+            }
+            finish();
+        });
+        let parentOrigin = '';
+        try {
+            parentOrigin = location.ancestorOrigins?.[0] || (document.referrer ? new URL(document.referrer).origin : '');
+        } catch (err) { /* no usable referrer */ }
+        if (trusted(parentOrigin)) window.parent.postMessage({ type: 'noah-ready' }, parentOrigin);
+        setTimeout(finish, 4000);
     }
 
     async startUp() {

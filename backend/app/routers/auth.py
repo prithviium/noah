@@ -1,5 +1,8 @@
 import secrets
+import uuid
 from datetime import datetime
+
+import requests
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import and_, func, or_
@@ -12,7 +15,7 @@ from app.deps import get_current_principal, require_student, Principal
 from app.models import Teacher, User
 from app import ratelimit
 from app.schemas import (
-    AdminLoginRequest, AuthConfig, AvatarIn, LoginRequest, PasswordChange, StudentSignupRequest, TeacherLoginRequest,
+    AdminLoginRequest, AuthConfig, CognifyLoginRequest, AvatarIn, LoginRequest, PasswordChange, StudentSignupRequest, TeacherLoginRequest,
     TokenResponse, UserOut,
 )
 from app.security import DUMMY_HASH, create_access_token, hash_password, verify_password
@@ -138,6 +141,41 @@ def admin_login(payload: AdminLoginRequest, request: Request, db: Session = Depe
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid admin passkey")
     token = create_access_token("admin", "admin")
     return TokenResponse(token=token, user=UserOut(role="admin", adminName="Institute Admin", owner=True))
+
+
+@router.post("/cognify-login", response_model=TokenResponse)
+def cognify_login(payload: CognifyLoginRequest, request: Request, db: Session = Depends(get_db)):
+    """Lets an admin signed in on the Cognify site in, with the same access as the passkey.
+
+    The Supabase session is verified by Supabase itself, then the user must hold
+    the admin role in Cognify's user_roles table. No Cognify secret is needed.
+    """
+    if not (settings.supabase_url and settings.supabase_publishable_key):
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Cognify sign-in is not configured")
+    ip_key = f"cognify:fail:ip:{ratelimit.client_ip(request)}"
+    ratelimit.check_many(db, [(ip_key, *ADMIN_FAIL_IP_LIMIT)])
+
+    base = settings.supabase_url.rstrip("/")
+    headers = {"apikey": settings.supabase_publishable_key, "Authorization": f"Bearer {payload.access_token}"}
+    try:
+        who = requests.get(f"{base}/auth/v1/user", headers=headers, timeout=8)
+        uid = str(uuid.UUID(str(who.json().get("id")))) if who.status_code == 200 else None
+        roles = (
+            requests.get(
+                f"{base}/rest/v1/user_roles",
+                headers=headers,
+                params={"select": "role", "user_id": f"eq.{uid}", "role": "eq.admin"},
+                timeout=8,
+            )
+            if uid
+            else None
+        )
+    except (requests.RequestException, ValueError):
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, "Could not check the Cognify sign-in")
+    if roles is None or roles.status_code != 200 or not roles.json():
+        ratelimit.record_many(db, [ip_key])
+        raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not a Cognify admin")
+    return TokenResponse(token=create_access_token("admin", "admin"), user=UserOut(role="admin", adminName="Institute Admin", owner=True))
 
 
 @router.post("/teacher-login", response_model=TokenResponse)
