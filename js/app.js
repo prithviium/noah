@@ -1647,16 +1647,24 @@ class AppController {
 
     async loadAnalytics(paperId) {
         const body = document.getElementById('analyticsBody');
+        const topicsBody = document.getElementById('topicsBody');
+        const paperName = document.getElementById('topicsPaperName');
         if (!paperId) {
             body.innerHTML = '<p class="text-sm text-muted">Upload a paper to see how students do on it.</p>';
+            topicsBody.innerHTML = '<p class="text-sm text-muted">Upload a paper to see which topics students find hardest.</p>';
+            paperName.textContent = '';
             return;
         }
         try {
             const data = await window.dataStore.getAnalytics(paperId);
             if (document.getElementById('analyticsPaperSelect').value !== paperId) return; // picked another meanwhile
             body.innerHTML = this.analyticsHtml(data);
+            topicsBody.innerHTML = this.topicsHtml(data);
+            const select = document.getElementById('analyticsPaperSelect');
+            paperName.textContent = `For ${select.options[select.selectedIndex]?.text || 'the selected paper'}, weakest first.`;
         } catch (err) {
             body.innerHTML = `<p class="text-sm text-bad">Could not load analytics: ${this.esc(err.message)}</p>`;
+            topicsBody.innerHTML = '';
         }
     }
 
@@ -1682,7 +1690,13 @@ class AppController {
                         </tr>`).join('')}</tbody>
                 </table>
             </div>
-            <h4 class="eyebrow mb-2 mt-8">Weakest topics first</h4>
+            <p class="mt-4 text-xs text-muted">A question most students get wrong may mean the answer key is too narrow. Open a few answers in Student submissions before blaming the class.</p>`;
+    }
+
+    topicsHtml(d) {
+        if (!d.sittings) return '<p class="text-sm text-muted">No one has finished this paper yet.</p>';
+        const bar = pct => `<span class="inline-block h-1.5 w-24 overflow-hidden rounded-full bg-line align-middle"><span class="block h-full" style="width:${pct}%;background:${this.scoreColor(pct)}"></span></span>`;
+        return `
             <div class="relative overflow-x-auto">
                 <table class="w-full text-left text-sm md:min-w-[520px]">
                     <thead><tr class="border-b border-line">
@@ -1697,8 +1711,7 @@ class AppController {
                             <td class="num py-3 pr-4 text-muted">${this.esc(t.answers)}</td>
                         </tr>`).join('')}</tbody>
                 </table>
-            </div>
-            <p class="mt-4 text-xs text-muted">A question most students get wrong may mean the answer key is too narrow. Open a few answers in Student submissions before blaming the class.</p>`;
+            </div>`;
     }
 
     renderTeachersAndActivity(owner, teachers, audit) {
