@@ -1,0 +1,62 @@
+# When NOAH's master changes, open (or update) a PR on the Cognify site that
+# records the new NOAH version in src/lib/noah-version.ts. The site embeds NOAH,
+# so the PR changes one line only; merging it is the site's release marker.
+#
+# Needs a repository secret COGNIFY_SITE_TOKEN: a fine-grained token with access
+# to thinkit-26/cognify-navigator and Contents + Pull requests set to read/write.
+# Without it this workflow does nothing and passes.
+name: Notify Cognify site
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: notify-cognify-site
+  cancel-in-progress: false
+
+jobs:
+  open-pr:
+    runs-on: ubuntu-latest
+    env:
+      SITE_REPO: thinkit-26/cognify-navigator
+      SITE_BRANCH: automation/noah-version
+      TOKEN: ${{ secrets.COGNIFY_SITE_TOKEN }}
+    steps:
+      - name: Open or update the PR on the Cognify site
+        run: |
+          set -euo pipefail
+          if [ -z "$TOKEN" ]; then
+            echo "COGNIFY_SITE_TOKEN is not set; skipping."
+            exit 0
+          fi
+          SHA="${GITHUB_SHA::7}"
+          export GH_TOKEN="$TOKEN"
+
+          git clone --quiet "https://x-access-token:${TOKEN}@github.com/${SITE_REPO}.git" site
+          cd site
+          git config user.name "NOAH release bot"
+          git config user.email "noah-release-bot@users.noreply.github.com"
+          git checkout -q -B "$SITE_BRANCH" origin/main
+
+          sed -i -E "s/^export const NOAH_VERSION = \".*\";/export const NOAH_VERSION = \"${SHA}\";/" src/lib/noah-version.ts
+          grep -q "NOAH_VERSION = \"${SHA}\"" src/lib/noah-version.ts || { echo "Could not set the version"; exit 1; }
+          if git diff --quiet; then
+            echo "Site already shows NOAH ${SHA}; nothing to do."
+            exit 0
+          fi
+
+          git commit -q -am "NOAH release ${SHA}" -m "NOAH master is now ${SHA}: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}"
+          git push --quiet --force origin "$SITE_BRANCH"
+
+          if [ -z "$(gh pr list --repo "$SITE_REPO" --head "$SITE_BRANCH" --state open --json number --jq '.[0].number')" ]; then
+            gh pr create --repo "$SITE_REPO" --base main --head "$SITE_BRANCH" \
+              --title "NOAH release ${SHA}" \
+              --body "NOAH's master changed. This records the new version (\`${SHA}\`) in \`src/lib/noah-version.ts\`. The embedded NOAH already shows the change; this PR is the release marker. See ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/commit/${GITHUB_SHA}"
+          else
+            echo "PR already open on ${SITE_BRANCH}; it now shows ${SHA}."
+          fi
