@@ -1682,8 +1682,22 @@ class AppController {
                         </tr>`).join('')}</tbody>
                 </table>
             </div>
-            <h4 class="eyebrow mb-2 mt-6">Weakest topics first</h4>
-            <div class="flex flex-wrap gap-2">${d.topics.map(t => `<span class="pill">${this.esc(t.topicTag)} · ${this.esc(t.averagePercent)}%</span>`).join('')}</div>
+            <h4 class="eyebrow mb-2 mt-8">Weakest topics first</h4>
+            <div class="relative overflow-x-auto">
+                <table class="w-full text-left text-sm md:min-w-[520px]">
+                    <thead><tr class="border-b border-line">
+                        <th class="eyebrow w-12 py-3 pr-4">Rank</th><th class="eyebrow py-3 pr-4">Topic</th>
+                        <th class="eyebrow py-3 pr-4">Average</th><th class="eyebrow py-3 pr-4">Answers</th>
+                    </tr></thead>
+                    <tbody>${d.topics.map((t, i) => `
+                        <tr class="border-b border-line align-top">
+                            <td class="num py-3 pr-4 text-muted">${i + 1}</td>
+                            <td class="py-3 pr-4">${this.esc(t.topicTag)}</td>
+                            <td class="num whitespace-nowrap py-3 pr-4">${bar(t.averagePercent)} ${this.esc(t.averagePercent)}%</td>
+                            <td class="num py-3 pr-4 text-muted">${this.esc(t.answers)}</td>
+                        </tr>`).join('')}</tbody>
+                </table>
+            </div>
             <p class="mt-4 text-xs text-muted">A question most students get wrong may mean the answer key is too narrow. Open a few answers in Student submissions before blaming the class.</p>`;
     }
 
