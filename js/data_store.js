@@ -130,17 +130,6 @@ class DataStore {
         return this._fetch('/auth/avatar', { method: 'PUT', body: JSON.stringify({ avatar }) });
     }
 
-    getTeachers() {
-        return this._fetch('/teachers');
-    }
-
-    addTeacher(name, email, password) {
-        return this._fetch('/teachers', { method: 'POST', body: JSON.stringify({ name, email, password }) });
-    }
-
-    removeTeacher(id) {
-        return this._fetch(`/teachers/${encodeURIComponent(id)}`, { method: 'DELETE' });
-    }
 
     getAudit() {
         return this._fetch('/audit');

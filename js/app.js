@@ -1554,15 +1554,13 @@ class AppController {
     // --- Staff Admin Dashboard Rendering ---
     async renderStaffDashboard() {
         if (!window.authManager.isAdmin()) return;
-        const owner = window.authManager.isOwner();
-        const [results, papers, students, audit, teachers] = await Promise.all([
+        const [results, papers, students, audit] = await Promise.all([
             window.dataStore.getResults(),
             window.dataStore.getTestPapers(),
             window.dataStore.getStudents(),
-            window.dataStore.getAudit(),
-            owner ? window.dataStore.getTeachers() : []
+            window.dataStore.getAudit()
         ]);
-        this.renderTeachersAndActivity(owner, teachers, audit);
+        this.renderActivity(audit);
         this.renderAnalyticsPicker(papers);
         window.dataStore.getResultsTotal().then(({ total, shown }) => {
             const note = document.getElementById('resultsTruncatedNotice');
@@ -1714,17 +1712,7 @@ class AppController {
             </div>`;
     }
 
-    renderTeachersAndActivity(owner, teachers, audit) {
-        document.getElementById('ownerTeachers').classList.toggle('hidden', !owner);
-        if (owner) {
-            document.getElementById('teachersList').innerHTML = teachers.length
-                ? teachers.map(t => `
-                    <div class="rule-row flex items-center justify-between gap-3 py-3">
-                        <p class="min-w-0 text-sm">${this.esc(t.name)} <span class="text-xs text-muted">${this.esc(t.email)}</span></p>
-                        <button type="button" data-remove-teacher="${this.esc(t.id)}" data-name="${this.esc(t.name)}" class="btn btn-danger btn-sm">Remove</button>
-                    </div>`).join('')
-                : '<p class="text-sm text-muted">No teacher accounts yet. Until you add some, everyone signs in with the owner passkey.</p>';
-        }
+    renderActivity(audit) {
         document.getElementById('auditList').innerHTML = audit.length
             ? audit.map(a => `
                 <div class="rule-row py-3 text-sm">
@@ -2110,32 +2098,6 @@ class AppController {
                     alert(err.message);
                 }
                 exportBtn.disabled = false;
-            });
-        }
-        const addTeacherForm = document.getElementById('addTeacherForm');
-        if (addTeacherForm) {
-            addTeacherForm.addEventListener('submit', async (e) => {
-                e.preventDefault();
-                const field = id => document.getElementById(id);
-                await this.withPending(addTeacherForm, 'Adding…', async () => {
-                    try {
-                        await window.dataStore.addTeacher(field('newTeacherName').value.trim(), field('newTeacherEmail').value.trim(), field('newTeacherPassword').value);
-                        addTeacherForm.reset();
-                        await this.renderStaffDashboard();
-                    } catch (err) {
-                        alert(`Could not add the teacher: ${err.message}`);
-                    }
-                });
-            });
-            document.getElementById('teachersList').addEventListener('click', async (e) => {
-                const btn = e.target.closest('[data-remove-teacher]');
-                if (!btn || !confirm(`Remove ${btn.dataset.name}? They will be signed out straight away.`)) return;
-                try {
-                    await window.dataStore.removeTeacher(btn.dataset.removeTeacher);
-                    await this.renderStaffDashboard();
-                } catch (err) {
-                    alert(`Could not remove the teacher: ${err.message}`);
-                }
             });
         }
         const papersTbody = document.getElementById('staffPapersTbody');

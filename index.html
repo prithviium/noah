@@ -360,19 +360,8 @@
                 <div id="topicsBody"></div>
             </section>
 
-            <!-- Teachers (owner only) and who did what -->
+            <!-- Who did what -->
             <section class="panel mt-16 p-6 sm:p-8">
-                <div id="ownerTeachers" class="mb-10 hidden">
-                    <h3 class="mb-1 text-lg">Teachers</h3>
-                    <p class="mb-4 text-sm text-muted">Each teacher signs in with their own email and password, so the activity below names who did what.</p>
-                    <form id="addTeacherForm" class="grid gap-3 sm:grid-cols-[1fr_1fr_1fr_auto]">
-                        <input type="text" id="newTeacherName" required maxlength="100" placeholder="Name" aria-label="Teacher name" class="field field-rect">
-                        <input type="email" id="newTeacherEmail" required placeholder="Email" aria-label="Teacher email" autocomplete="off" class="field field-rect">
-                        <input type="password" id="newTeacherPassword" required minlength="8" maxlength="72" placeholder="Password (8+ characters)" aria-label="Teacher password" autocomplete="new-password" class="field field-rect">
-                        <button type="submit" class="btn btn-primary btn-sm">Add teacher</button>
-                    </form>
-                    <div id="teachersList" class="mt-4"></div>
-                </div>
                 <h3 class="mb-4 text-lg">Recent activity</h3>
                 <div id="auditList"></div>
             </section>
