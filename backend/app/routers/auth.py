@@ -24,7 +24,9 @@ router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 # Limits (events per window, in seconds). Failure limits only count wrong
 # credentials, so a legitimate user is never throttled by logging in normally.
-LOGIN_IP_LIMIT = (30, 10 * 60)         # every login attempt from one address
+# A whole class often shares one school IP, so the per-address caps are sized
+# for a few classes at once; per-email limits below catch password guessing.
+LOGIN_IP_LIMIT = (300, 10 * 60)        # every login attempt from one address
 LOGIN_FAIL_LIMIT = (10, 15 * 60)       # wrong passwords for one email from one address
 LOGIN_FAIL_EMAIL_LIMIT = (100, 60 * 60)  # wrong passwords for one email from anywhere.
                                        # Per-address counting alone lets a guesser
@@ -33,7 +35,7 @@ LOGIN_FAIL_EMAIL_LIMIT = (100, 60 * 60)  # wrong passwords for one email from an
                                        # student out with a few requests. Both
                                        # together mean locking someone out takes
                                        # failures from many addresses.
-SIGNUP_IP_LIMIT = (10, 60 * 60)        # accounts created from one address
+SIGNUP_IP_LIMIT = (60, 60 * 60)        # accounts created from one address
 SIGNUP_CODE_FAIL_LIMIT = (10, 15 * 60)  # wrong class codes from one address
 SIGNUP_CODE_FAIL_ALL_LIMIT = (300, 60 * 60)  # wrong class codes from anywhere: one shared
                                        # code, so a spread-out guesser is capped too

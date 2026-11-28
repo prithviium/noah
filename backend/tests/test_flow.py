@@ -10,7 +10,7 @@ client = TestClient(app)
 ADMIN = {"Authorization": "Bearer " + client.post("/api/auth/admin-login", json={"passkey": "a" * 20}).json()["token"]}
 
 
-_students = {}  # signups are rate limited to 10 an hour, so reuse accounts across tests
+_students = {}  # signups are rate limited per address, so reuse accounts across tests
 
 
 def student(n):
