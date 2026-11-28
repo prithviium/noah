@@ -10,18 +10,19 @@ from app.schemas import PaperCreate, PaperOut
 
 router = APIRouter(prefix="/api/papers", tags=["papers"])
 
-# Fields a student's own browser is allowed to see. acceptedAnswers/keywords
-# are the answer key — grading happens server-side precisely so those never
-# have to be sent to the student taking the test (grading lives in routers/attempts.py).
+# Fields a student's own browser is allowed to see, and only once a sitting has
+# started (attempts.py sends them). acceptedAnswers/keywords are the answer key
+# and never leave the server: grading happens there.
 STUDENT_SAFE_QUESTION_FIELDS = ("text", "points", "topicTag")
 
 
-def _to_out(p: TestPaper, *, include_rubric: bool) -> PaperOut:
-    if include_rubric:
-        questions = p.questions
-    else:
-        questions = [{k: q.get(k) for k in STUDENT_SAFE_QUESTION_FIELDS} for q in p.questions]
+def student_questions(p: TestPaper) -> list[dict]:
+    return [{k: q.get(k) for k in STUDENT_SAFE_QUESTION_FIELDS} for q in p.questions]
 
+
+def _to_out(p: TestPaper, *, include_rubric: bool) -> PaperOut:
+    # Students get no questions here: reading them before starting would let
+    # them prepare answers. The count is enough for the portal.
     return PaperOut(
         id=p.id,
         subjectId=p.subject_id,
@@ -29,7 +30,8 @@ def _to_out(p: TestPaper, *, include_rubric: bool) -> PaperOut:
         gradeLevel=p.grade_level,
         active=p.active,
         durationMinutes=p.duration_minutes,
-        questions=questions,
+        questions=p.questions if include_rubric else [],
+        questionCount=len(p.questions),
     )
 
 

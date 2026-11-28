@@ -12,6 +12,7 @@ from app.database import get_db
 from app.deps import require_student
 from app.grading import evaluate_answer, evaluate_answer_llm
 from app.models import AttemptAnswer, AttemptEvent, ExamAttempt, Result, RetakeApproval, TestPaper, User
+from app.routers.papers import student_questions
 from app.routers.results import summarize, to_out
 from app.schemas import AttemptEventIn, AttemptGradeRequest, AttemptOut, AttemptStart, AttemptStatusOut, GradeResult, ResultOut
 
@@ -87,7 +88,7 @@ def start_attempt(payload: AttemptStart, db: Session = Depends(get_db), student:
             ExamAttempt.result_id.is_(None),
         ).order_by(ExamAttempt.created_at.desc()).first()
         if unfinished is not None:
-            return AttemptOut(attemptId=unfinished.id, questionCount=unfinished.question_count)
+            return AttemptOut(attemptId=unfinished.id, questionCount=unfinished.question_count, questions=student_questions(paper))
 
         # One sitting per paper. A second one needs an admin's approval, which is
         # used up by starting it.
@@ -115,7 +116,7 @@ def start_attempt(payload: AttemptStart, db: Session = Depends(get_db), student:
         db.add(attempt)
         db.commit()
         db.refresh(attempt)
-    return AttemptOut(attemptId=attempt.id, questionCount=attempt.question_count)
+    return AttemptOut(attemptId=attempt.id, questionCount=attempt.question_count, questions=student_questions(paper))
 
 
 @router.post("/{attempt_id}/questions/{question_index}/grade", response_model=GradeResult)

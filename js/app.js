@@ -775,7 +775,7 @@ class AppController {
                 <div data-reveal class="rule-row grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 py-5">
                     <div class="min-w-0">
                         <p class="text-lg leading-snug">${this.esc(paper.title)}</p>
-                        <p class="mt-1 text-xs text-muted">${this.esc(paper.gradeLevel)} · ${paper.questions.length} oral questions
+                        <p class="mt-1 text-xs text-muted">${this.esc(paper.gradeLevel)} · ${paper.questionCount} oral questions
                             ${locked ? '<span class="pill ml-2">Attempted</span>' : ''}${retake ? '<span class="pill pill-ok ml-2">Retake approved</span>' : ''}</p>
                         ${locked ? '<p class="mt-1 text-xs text-muted">Your teacher must approve another attempt.</p>' : ''}
                     </div>
@@ -1073,6 +1073,8 @@ class AppController {
         try {
             paper = await window.dataStore.getTestPaperById(paperId);
             attempt = await window.dataStore.startAttempt(paperId);
+            // Question text only arrives once the sitting has started.
+            paper = { ...paper, questions: attempt.questions };
         } catch (err) {
             this.leaveExamFullscreen();
             alert(err.message || 'Could not start this exam. Please try again.');

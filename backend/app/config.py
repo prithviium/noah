@@ -71,6 +71,8 @@ class Settings(BaseSettings):
 
     class Config:
         env_file = str(BACKEND_DIR / ".env")
+        # A blank line copied from .env.example (e.g. DATABASE_URL=) means "use the default", not "".
+        env_ignore_empty = True
 
 
 settings = Settings()

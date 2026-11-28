@@ -135,6 +135,7 @@ class PaperOut(BaseModel):
     active: bool
     durationMinutes: int
     questions: list[dict]
+    questionCount: int
 
     class Config:
         from_attributes = True
@@ -183,6 +184,7 @@ class AttemptStart(BaseModel):
 class AttemptOut(BaseModel):
     attemptId: str
     questionCount: int
+    questions: list[dict]  # student-safe fields only
 
 
 class AttemptGradeRequest(BaseModel):

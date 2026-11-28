@@ -34,6 +34,9 @@ LOGIN_FAIL_EMAIL_LIMIT = (100, 60 * 60)  # wrong passwords for one email from an
                                        # together mean locking someone out takes
                                        # failures from many addresses.
 SIGNUP_IP_LIMIT = (10, 60 * 60)        # accounts created from one address
+SIGNUP_CODE_FAIL_LIMIT = (10, 15 * 60)  # wrong class codes from one address
+SIGNUP_CODE_FAIL_ALL_LIMIT = (300, 60 * 60)  # wrong class codes from anywhere: one shared
+                                       # code, so a spread-out guesser is capped too
 ADMIN_FAIL_IP_LIMIT = (5, 15 * 60)     # wrong passkeys from one address
 ADMIN_FAIL_ALL_LIMIT = (300, 60 * 60)   # wrong passkeys from anywhere: the
                                        # passkey is one shared secret, so a
@@ -57,11 +60,14 @@ def _student_user_out(user: User) -> UserOut:
 def signup(payload: StudentSignupRequest, request: Request, db: Session = Depends(get_db)):
     if not payload.consent:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Please accept the privacy notice to create an account")
-    signup_key = f"signup:ip:{ratelimit.client_ip(request)}"
-    ratelimit.check(db, signup_key, *SIGNUP_IP_LIMIT)
+    ip = ratelimit.client_ip(request)
+    signup_key = f"signup:ip:{ip}"
+    code_key = f"signup:codefail:ip:{ip}"
+    ratelimit.check_many(db, [(signup_key, *SIGNUP_IP_LIMIT), (code_key, *SIGNUP_CODE_FAIL_LIMIT), ("signup:codefail:all", *SIGNUP_CODE_FAIL_ALL_LIMIT)])
     if settings.student_signup_code and not secrets.compare_digest(
         payload.signup_code.strip().encode(), settings.student_signup_code.encode()
     ):
+        ratelimit.record_many(db, [code_key, "signup:codefail:all"])
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Enter the class code your teacher gave you")
     # One query for both duplicate checks (each query is a round trip to the database).
     clash = db.query(User.email, User.student_id).filter(or_(

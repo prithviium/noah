@@ -70,10 +70,16 @@ def test_student_cannot_use_admin_routes():
     assert client.get("/api/results").status_code == 401
 
 
-def test_students_never_get_the_rubric():
+def test_students_see_questions_only_once_started_and_never_the_rubric():
     h, pid = student(5), paper()
-    q = client.get(f"/api/papers/{pid}", headers=h).json()["questions"][0]
-    assert "keywords" not in q and "acceptedAnswers" not in q
+    listed = client.get(f"/api/papers/{pid}", headers=h).json()
+    assert listed["questions"] == [] and listed["questionCount"] == 2  # can't read ahead
+    assert all(p["questions"] == [] for p in client.get("/api/papers", headers=h).json())
+    started = client.post("/api/attempts", headers=h, json={"paperId": pid}).json()
+    q = started["questions"][0]
+    assert q["text"] == "q0" and "keywords" not in q and "acceptedAnswers" not in q
+    resumed = client.post("/api/attempts", headers=h, json={"paperId": pid}).json()
+    assert resumed["attemptId"] == started["attemptId"] and resumed["questions"] == started["questions"]
 
 
 def test_keywords_match_whole_words_only():
@@ -335,3 +341,14 @@ def test_teacher_login_caps_wrong_passwords_across_addresses(monkeypatch):
     for _ in range(3):
         assert client.post("/api/auth/teacher-login", json={**t, "password": "wrong-password"}).status_code == 401
     assert client.post("/api/auth/teacher-login", json=t).status_code == 429
+
+
+def test_wrong_class_codes_are_rate_limited(monkeypatch):
+    from app.config import settings
+    from app.routers import auth as auth_router
+    monkeypatch.setattr(settings, "student_signup_code", "ROOM-42")
+    monkeypatch.setattr(auth_router, "SIGNUP_CODE_FAIL_LIMIT", (3, 900))
+    body = dict(email="guess@x.com", password="password1", student_name="G", student_id="g1", grade_level="Class 5", consent=True)
+    for code in ("AAAA", "BBBB", "CCCC"):
+        assert client.post("/api/auth/signup", json={**body, "signup_code": code}).status_code == 403
+    assert client.post("/api/auth/signup", json={**body, "signup_code": "ROOM-42"}).status_code == 429

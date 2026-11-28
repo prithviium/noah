@@ -32,8 +32,8 @@ backend/venv/bin/pip install -r backend/requirements.txt
 Copy `backend/.env.example` to `backend/.env` (it is gitignored) and fill it in:
 
 ```
-JWT_SECRET=choose-a-long-random-string
-ADMIN_PASSKEY=choose-an-admin-passkey
+JWT_SECRET=<output of: openssl rand -hex 32>
+ADMIN_PASSKEY=<output of: openssl rand -hex 12>
 # Optional
 GEMINI_API_KEY=
 STUDENT_SIGNUP_CODE=     # if set, students must enter this class code to sign up
@@ -41,7 +41,7 @@ DATABASE_URL=            # defaults to a local SQLite file, backend/noah.db
 TRUSTED_PROXY_HOPS=0     # proxies in front of the app (see Rate limiting)
 ```
 
-`JWT_SECRET` and `ADMIN_PASSKEY` have no defaults: the app refuses to start without them.
+`JWT_SECRET` and `ADMIN_PASSKEY` have no defaults: the app refuses to start without them, or with a placeholder or a value that is too short. Optional lines left blank use their defaults.
 
 ```bash
 # 2. Front-end styles (only needed after changing tailwind.src.css or markup classes)
@@ -107,7 +107,15 @@ Voice answers need a Chromium-based browser (Chrome, Edge). Other browsers can s
 ## Deploying
 
 The repo is set up for Vercel: static files are served by the platform and `api/index.py` runs the backend. Set `JWT_SECRET`, `ADMIN_PASSKEY`, `DATABASE_URL` (Postgres) and optionally `GEMINI_API_KEY` as environment variables.
-Set `STUDENT_SIGNUP_CODE` too: without it anyone can sign up as any class and read that class's papers. A database created before the unique indexes existed needs `backend/venv/bin/python backend/scripts/apply_indexes.py` run once.
+Set `STUDENT_SIGNUP_CODE` too: without it anyone can sign up as any class. A database created before the unique indexes existed needs `backend/venv/bin/python backend/scripts/apply_indexes.py` run once.
+
+If the database is on Supabase, run this once after the first deploy (and again whenever a table is added):
+
+```bash
+DATABASE_URL=<production url> backend/venv/bin/python backend/scripts/enable_rls.py
+```
+
+It turns on row-level security for every NOAH table. Without it, Supabase's public API keys can read and write the tables directly, password hashes included. The backend is unaffected: it connects as the table owner.
 
 ## Tests
 
