@@ -182,13 +182,14 @@ def cognify_login(payload: CognifyLoginRequest, request: Request, db: Session = 
 def teacher_login(payload: TeacherLoginRequest, request: Request, db: Session = Depends(get_db)):
     ip = ratelimit.client_ip(request)
     pair_key = f"teacher:fail:{payload.email}:{ip}"
+    email_key = f"teacher:fail:email:{payload.email}"  # caps guessers who rotate addresses, as student login does
     ip_key = f"teacher:ip:{ip}"
-    ratelimit.check_many(db, [(ip_key, *LOGIN_IP_LIMIT), (pair_key, *LOGIN_FAIL_LIMIT)])
+    ratelimit.check_many(db, [(ip_key, *LOGIN_IP_LIMIT), (pair_key, *LOGIN_FAIL_LIMIT), (email_key, *LOGIN_FAIL_EMAIL_LIMIT)])
 
     teacher = db.query(Teacher).filter(func.lower(Teacher.email) == payload.email).first()
     valid = verify_password(payload.password, teacher.hashed_password if teacher else DUMMY_HASH)
     if not teacher or not valid:
-        ratelimit.record_many(db, [ip_key, pair_key])
+        ratelimit.record_many(db, [ip_key, pair_key, email_key])
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid email or password")
     ratelimit.record_many(db, [ip_key], clear=[pair_key])
     return TokenResponse(token=create_access_token(teacher.id, "admin"), user=UserOut(role="admin", adminName=teacher.name))

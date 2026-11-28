@@ -322,3 +322,16 @@ def test_csv_cells_that_look_like_formulas_are_defused():
     from app.routers.results import _cell
     assert _cell("=HYPERLINK(1)") == "'=HYPERLINK(1)" and _cell("+1") == "'+1" and _cell("@x") == "'@x"
     assert _cell("Alex") == "Alex" and _cell(None) == "" and _cell(85) == "85"
+
+
+def test_teacher_login_caps_wrong_passwords_across_addresses(monkeypatch):
+    from itertools import count
+    from app.routers import auth as auth_router
+    t = dict(name="Mr Iyer", email="iyer@school.com", password="teacherpass1")
+    assert client.post("/api/teachers", headers=ADMIN, json=t).status_code == 200
+    ips = count()
+    monkeypatch.setattr(auth_router.ratelimit, "client_ip", lambda request: f"10.0.0.{next(ips)}")  # a new address every try
+    monkeypatch.setattr(auth_router, "LOGIN_FAIL_EMAIL_LIMIT", (3, 3600))
+    for _ in range(3):
+        assert client.post("/api/auth/teacher-login", json={**t, "password": "wrong-password"}).status_code == 401
+    assert client.post("/api/auth/teacher-login", json=t).status_code == 429
