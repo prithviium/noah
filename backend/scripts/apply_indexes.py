@@ -23,4 +23,4 @@ for stmt in (
             conn.execute(text(stmt))
         print("ok:", stmt)
     except Exception as err:
-        print("skipped (duplicate rows?):", stmt, "-", err.__class__.__name__)
+        print("failed:", stmt, "-", err)  # duplicate rows, a bad DATABASE_URL, ...

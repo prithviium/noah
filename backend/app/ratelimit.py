@@ -102,6 +102,23 @@ def check_many(db: Session, specs: list[tuple[str, int, int]]) -> None:
             check(db, key, limit, window)  # over the limit: reuse the single-key path to work out the wait
 
 
+def reserve(db: Session, specs: list[tuple[str, int, int]]) -> list[RateLimitEvent]:
+    """Count this attempt first, then check. Checking first lets a burst of
+    simultaneous requests all pass before any is recorded (each login spends
+    ~200ms in bcrypt between the two). A refused attempt is uncounted again."""
+    events = [RateLimitEvent(key=key) for key, _, _ in specs]
+    db.add_all(events)
+    db.commit()
+    try:
+        check_many(db, [(key, limit + 1, window) for key, limit, window in specs])  # the count includes this attempt
+    except HTTPException:
+        for e in events:
+            db.delete(e)
+        db.commit()
+        raise
+    return events
+
+
 def record_many(db: Session, keys: list[str], clear: list[str] | None = None) -> None:
     """Record one event per key, and optionally clear other keys, in one commit."""
     db.add_all([RateLimitEvent(key=key) for key in keys])

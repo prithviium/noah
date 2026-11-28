@@ -119,21 +119,22 @@ def login(payload: LoginRequest, request: Request, db: Session = Depends(get_db)
     pair_key = f"login:fail:{payload.email}:{ip}"
     email_key = f"login:fail:email:{payload.email}"
     ip_key = f"login:ip:{ip}"
-    ratelimit.check_many(db, [(ip_key, *LOGIN_IP_LIMIT), (pair_key, *LOGIN_FAIL_LIMIT), (email_key, *LOGIN_FAIL_EMAIL_LIMIT)])
+    # Counted as a failure up front; a correct password takes the failure back below.
+    _, _, email_event = ratelimit.reserve(db, [(ip_key, *LOGIN_IP_LIMIT), (pair_key, *LOGIN_FAIL_LIMIT), (email_key, *LOGIN_FAIL_EMAIL_LIMIT)])
 
     user = db.query(User).filter(func.lower(User.email) == payload.email).first()
     # Unknown emails still run a bcrypt check so response time doesn't reveal
     # whether the account exists.
     valid = verify_password(payload.password, user.hashed_password if user else DUMMY_HASH)
     if not user or not valid:
-        ratelimit.record_many(db, [ip_key, pair_key, email_key])
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid email or password")
     # A correct login wipes this address's earlier typos. The all-addresses
     # count is left to age out, so an attacker can't reset it by logging in
     # to an account of their own.
     out = _student_user_out(user)
     token = create_access_token(user.id, "student")
-    ratelimit.record_many(db, [ip_key], clear=[pair_key])
+    db.delete(email_event)
+    ratelimit.clear(db, pair_key)
     return TokenResponse(token=token, user=out)
 
 
@@ -168,6 +169,7 @@ def cognify_login(payload: CognifyLoginRequest, request: Request, db: Session = 
     try:
         who = requests.get(f"{base}/auth/v1/user", headers=headers, timeout=8)
         uid = str(uuid.UUID(str(who.json().get("id")))) if who.status_code == 200 else None
+        email = str(who.json().get("email") or "")[:200] if uid else ""
         roles = (
             requests.get(
                 f"{base}/rest/v1/user_roles",
@@ -183,7 +185,8 @@ def cognify_login(payload: CognifyLoginRequest, request: Request, db: Session = 
     if roles is None or roles.status_code != 200 or not roles.json():
         ratelimit.record_many(db, [ip_key])
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Not a Cognify admin")
-    return TokenResponse(token=create_access_token("admin", "admin"), user=UserOut(role="admin", adminName="Institute Admin", owner=True))
+    token = create_access_token(f"cognify:{uid}", "admin", actor=f"Cognify: {email or uid}")
+    return TokenResponse(token=token, user=UserOut(role="admin", adminName="Institute Admin", owner=True))
 
 
 @router.post("/teacher-login", response_model=TokenResponse)
@@ -192,14 +195,15 @@ def teacher_login(payload: TeacherLoginRequest, request: Request, db: Session = 
     pair_key = f"teacher:fail:{payload.email}:{ip}"
     email_key = f"teacher:fail:email:{payload.email}"  # caps guessers who rotate addresses, as student login does
     ip_key = f"teacher:ip:{ip}"
-    ratelimit.check_many(db, [(ip_key, *LOGIN_IP_LIMIT), (pair_key, *LOGIN_FAIL_LIMIT), (email_key, *LOGIN_FAIL_EMAIL_LIMIT)])
+    # Counted as a failure up front; a correct password takes the failure back below.
+    _, _, email_event = ratelimit.reserve(db, [(ip_key, *LOGIN_IP_LIMIT), (pair_key, *LOGIN_FAIL_LIMIT), (email_key, *LOGIN_FAIL_EMAIL_LIMIT)])
 
     teacher = db.query(Teacher).filter(func.lower(Teacher.email) == payload.email).first()
     valid = verify_password(payload.password, teacher.hashed_password if teacher else DUMMY_HASH)
     if not teacher or not valid:
-        ratelimit.record_many(db, [ip_key, pair_key, email_key])
         raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid email or password")
-    ratelimit.record_many(db, [ip_key], clear=[pair_key])
+    db.delete(email_event)
+    ratelimit.clear(db, pair_key)
     return TokenResponse(token=create_access_token(teacher.id, "admin"), user=UserOut(role="admin", adminName=teacher.name))
 
 

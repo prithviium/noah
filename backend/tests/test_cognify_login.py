@@ -22,7 +22,7 @@ def fake_supabase(monkeypatch, user_status=200, admin_rows=({"role": "admin"},))
 
     def get(url, **kw):
         if url.endswith("/auth/v1/user"):
-            return Resp(user_status, {"id": UID})
+            return Resp(user_status, {"id": UID, "email": "head@cognify.test"})
         assert kw["params"]["user_id"] == f"eq.{UID}"
         return Resp(200, list(admin_rows))
 
@@ -34,7 +34,11 @@ def test_cognify_admin_gets_an_admin_session(monkeypatch):
     res = client.post("/api/auth/cognify-login", json={"access_token": "t"})
     assert res.status_code == 200 and res.json()["user"]["role"] == "admin"
     me = client.get("/api/auth/me", headers={"Authorization": "Bearer " + res.json()["token"]})
-    assert me.json()["role"] == "admin"
+    assert me.json()["role"] == "admin" and me.json()["owner"]
+    from app.deps import get_current_principal
+    from fastapi.security import HTTPAuthorizationCredentials
+    p = get_current_principal(HTTPAuthorizationCredentials(scheme="Bearer", credentials=res.json()["token"]), db=None)
+    assert p.owner and p.actor == "Cognify: head@cognify.test"  # the audit log names who acted
 
 
 def test_non_admin_and_bad_session_are_refused(monkeypatch):

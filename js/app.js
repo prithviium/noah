@@ -60,6 +60,7 @@ class AppController {
             'https://www.cognifyinstitute.com'
         ].includes(origin) || /^http:\/\/localhost(:\d+)?$/.test(origin);
         let settled = false;
+        let fallback;
         const finish = () => {
             if (settled) return;
             settled = true;
@@ -68,6 +69,7 @@ class AppController {
         };
         window.addEventListener('message', async (e) => {
             if (settled || e.source !== window.parent || e.data?.type !== 'cognify-auth' || !trusted(e.origin)) return;
+            clearTimeout(fallback); // the sign-in check can outlast the 4s fallback; don't open the form under it
             try {
                 await window.authManager.loginWithCognify(String(e.data.token || ''));
             } catch (err) {
@@ -80,7 +82,7 @@ class AppController {
             parentOrigin = location.ancestorOrigins?.[0] || (document.referrer ? new URL(document.referrer).origin : '');
         } catch (err) { /* no usable referrer */ }
         if (trusted(parentOrigin)) window.parent.postMessage({ type: 'noah-ready' }, parentOrigin);
-        setTimeout(finish, 4000);
+        fallback = setTimeout(finish, 4000);
     }
 
     async startUp() {
@@ -1283,6 +1285,10 @@ class AppController {
                     // The server already has this answer (an earlier response was lost).
                     s.graded.add(qIndex);
                     this.advanceKioskQuestion(token);
+                } else if (err.status === 410) {
+                    // Out of time: the server marks what was answered.
+                    alert(err.message);
+                    await this.finishKioskExamSession();
                 } else if (err.status === 401 || err.status === 403 || err.status === 404) {
                     this.closeKioskOverlay();
                     alert(err.message || 'Your exam session is no longer valid. Please log in and start again.');
@@ -1412,6 +1418,7 @@ class AppController {
                     s.graded.add(i);
                     continue;
                 }
+                if (err.status === 410) break; // out of time: finishing marks the rest zero
                 s.phase = 'submit-failed';
                 this.showKioskDialog(
                     'Could not submit yet',

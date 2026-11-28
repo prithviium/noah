@@ -88,6 +88,15 @@ def test_keywords_match_whole_words_only():
     assert evaluate_answer(q, "the ant colony works e.g. together")["matchedKeywords"] == ["ant", "e.g."]
 
 
+def test_a_recited_word_list_is_not_marked_correct():
+    q = {"points": 10, "keywords": ["chlorophyll", "sunlight", "glucose", "oxygen", "carbon dioxide"],
+         "acceptedAnswers": ["plants use sunlight and chlorophyll to turn carbon dioxide and water into glucose and oxygen"]}
+    dump = "plants water sunlight light energy chlorophyll leaf glucose sugar starch oxygen carbon dioxide roots cells photosynthesis"
+    assert evaluate_answer(q, dump)["status"] != "correct"
+    real = "plants take in carbon dioxide and water and use the energy of sunlight, caught by chlorophyll, to make glucose and give off oxygen"
+    assert evaluate_answer(q, real)["status"] == "correct"
+
+
 def test_vercel_json_csp_matches_the_app():
     cfg = json.loads((Path(__file__).resolve().parents[2] / "vercel.json").read_text())
     csp = next(h["value"] for h in cfg["headers"][0]["headers"] if h["key"] == "Content-Security-Policy")
@@ -177,11 +186,28 @@ def test_expired_attempt_stops_grading_and_finishes_with_blanks_scored_zero():
     with SessionLocal() as db:  # pretend the sitting began two hours ago
         db.get(ExamAttempt, a).created_at = datetime.utcnow() - timedelta(hours=2)
         db.commit()
-    assert grade(h, a, 1).status_code == 409
+    assert grade(h, a, 1).status_code == 410
     result = client.post(f"/api/attempts/{a}/finish", headers=h).json()
     answers = client.get(f"/api/results/{result['id']}/answers", headers=ADMIN).json()
     assert [x["score"] for x in answers][1] == 0 and answers[1]["transcript"] == ""
     assert client.get(f"/api/results/{result['id']}/answers", headers=ADMIN).json()[1]["grader"] == "timeout"
+
+
+def test_an_expired_sitting_is_marked_not_resumed():
+    from datetime import datetime, timedelta
+    from app.database import SessionLocal
+    from app.models import ExamAttempt
+
+    h, pid = student(6), paper()
+    a = client.post("/api/attempts", headers=h, json={"paperId": pid}).json()["attemptId"]
+    assert grade(h, a, 0).status_code == 200
+    with SessionLocal() as db:
+        db.get(ExamAttempt, a).created_at = datetime.utcnow() - timedelta(hours=2)
+        db.commit()
+    restart = client.post("/api/attempts", headers=h, json={"paperId": pid})
+    assert restart.status_code == 410 and "ran out" in restart.json()["detail"]
+    mine = [r for r in client.get("/api/results/mine", headers=h).json() if r["testTitle"] == "P"]
+    assert mine  # the sitting was closed and scored
 
 
 def test_integrity_events_are_logged_for_teachers_only_and_counted():
@@ -352,3 +378,15 @@ def test_wrong_class_codes_are_rate_limited(monkeypatch):
     for code in ("AAAA", "BBBB", "CCCC"):
         assert client.post("/api/auth/signup", json={**body, "signup_code": code}).status_code == 403
     assert client.post("/api/auth/signup", json={**body, "signup_code": "ROOM-42"}).status_code == 429
+
+
+def test_simultaneous_wrong_passwords_cannot_all_slip_past_the_limit(monkeypatch):
+    import time
+    from concurrent.futures import ThreadPoolExecutor
+    from app.routers import auth as auth_router
+    monkeypatch.setattr(auth_router, "LOGIN_FAIL_LIMIT", (3, 900))
+    monkeypatch.setattr(auth_router, "verify_password", lambda p, h: time.sleep(0.3) or False)  # slow, like bcrypt
+    burst = lambda _: client.post("/api/auth/login", json={"email": "burst@x.com", "password": "guess"}).status_code
+    with ThreadPoolExecutor(8) as pool:
+        codes = list(pool.map(burst, range(8)))
+    assert codes.count(401) <= 3 and set(codes) <= {401, 429}

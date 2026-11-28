@@ -37,6 +37,8 @@ def get_current_principal(
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired session")
         if payload.get("sub") == "admin":
             return Principal(role="admin", name="Institute Admin", owner=True, actor="owner")
+        if str(payload.get("sub", "")).startswith("cognify:"):  # a Cognify site admin: owner rights, named in the log
+            return Principal(role="admin", name="Institute Admin", owner=True, actor=payload.get("act") or payload["sub"])
         teacher = db.get(Teacher, payload.get("sub"))
         if teacher is None:  # removed since they signed in
             raise HTTPException(status.HTTP_401_UNAUTHORIZED, "Invalid or expired session")

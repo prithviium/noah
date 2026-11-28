@@ -143,7 +143,7 @@ class DocumentParser {
 
     parseQuestionsFromText(rawText, fileName) {
         if (!rawText || rawText.trim().length === 0) {
-            rawText = "1. State the main definition of the topic in your own words.\n2. Explain the process step by step.";
+            throw new Error('No text could be read from this file. Try a clearer scan, or a PDF whose text can be selected.');
         }
 
         // Split text by common question delimiters: "Q1.", "Question 1", "1.", "2.", etc.
@@ -253,16 +253,10 @@ class DocumentParser {
                 };
             });
 
-        // Fallback if parsing produced no valid questions
+        // An invented placeholder question would be graded against a made-up
+        // answer key, so stop and let the teacher try a better file instead.
         if (structuredQuestions.length === 0) {
-            structuredQuestions.push({
-                id: 'q_parsed_1',
-                text: `State the key concepts described in the uploaded test paper (${fileName}).`,
-                acceptedAnswers: ['key concepts', 'main topic', 'definition'],
-                keywords: ['concepts', 'main', 'definition'],
-                topicTag: 'General Subject',
-                points: 10
-            });
+            throw new Error('No questions were found in this file. Try a clearer scan, or a PDF whose text can be selected.');
         }
 
         return {

@@ -93,7 +93,8 @@ class DataStore {
     gradeAnswer(attemptId, questionIndex, transcript, retryCount, sttConfidence = null) {
         return this._fetch(`/attempts/${attemptId}/questions/${questionIndex}/grade`, {
             method: 'POST',
-            body: JSON.stringify({ transcript, retryCount, sttConfidence })
+            // The server caps retryCount at 10; a flaky mic can count past that.
+            body: JSON.stringify({ transcript, retryCount: Math.min(retryCount, 10), sttConfidence })
         });
     }
 

@@ -50,6 +50,9 @@ def _own_attempt(db: Session, attempt_id: str, student: User) -> ExamAttempt:
     return attempt
 
 
+TIME_UP = "Time for this paper ran out, so it has been marked with the answers you gave. Ask your teacher if you need another attempt."
+
+
 def _expired(attempt: ExamAttempt) -> bool:
     return datetime.utcnow() > attempt.created_at + timedelta(seconds=attempt.question_count * SECONDS_PER_QUESTION)
 
@@ -87,6 +90,11 @@ def start_attempt(payload: AttemptStart, db: Session = Depends(get_db), student:
             ExamAttempt.paper_id == paper.id,
             ExamAttempt.result_id.is_(None),
         ).order_by(ExamAttempt.created_at.desc()).first()
+        if unfinished is not None and _expired(unfinished):
+            # Out of time: close it (unanswered questions score zero) rather
+            # than resume a sitting that can no longer accept answers.
+            finish_attempt(unfinished.id, db, student)
+            raise HTTPException(status.HTTP_410_GONE, TIME_UP)
         if unfinished is not None:
             return AttemptOut(attemptId=unfinished.id, questionCount=unfinished.question_count, questions=student_questions(paper))
 
@@ -131,7 +139,8 @@ def grade_question(
     if attempt.result_id:
         raise HTTPException(status.HTTP_409_CONFLICT, "This attempt is already finished")
     if _expired(attempt):
-        raise HTTPException(status.HTTP_409_CONFLICT, "Time for this attempt has run out")
+        # 410, not 409: the page reads 409 as "already answered" and moves on.
+        raise HTTPException(status.HTTP_410_GONE, TIME_UP)
     if question_index < 0 or question_index >= attempt.question_count:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, "Question index out of range")
     if any(a.question_index == question_index for a in attempt.answers):

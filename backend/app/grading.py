@@ -128,6 +128,16 @@ EXPLANATORY_PHRASES = [
 ]
 
 
+# Words that hold a sentence together. A real explanation is full of them; a
+# list of subject words recited to trip the keyword match has almost none.
+# shortcut: padding the list with "the"/"and" gets past this; the Gemini grader is the real check.
+FUNCTION_WORDS = {
+    "a", "an", "the", "is", "are", "was", "were", "be", "been", "it", "its", "of", "to", "in", "on", "at",
+    "by", "for", "from", "with", "and", "or", "but", "so", "because", "that", "this", "these", "those",
+    "which", "when", "as", "into", "than", "then", "they", "their", "has", "have", "can", "will", "do", "does",
+}
+
+
 def _clean(text: str) -> str:
     return re.sub(r"[^\w\s]", "", text.lower()).strip()
 
@@ -198,7 +208,9 @@ def evaluate_answer(question: dict, transcript: str) -> dict:
         similarity = intersection / max(len(ans_words), 1)
         highest_similarity_ratio = max(highest_similarity_ratio, similarity)
 
-    has_explanatory_structure = any(phrase in clean_transcript for phrase in EXPLANATORY_PHRASES)
+    # Whole words, like keywords: "are" must not match "square".
+    has_explanatory_structure = any(_has_keyword(phrase, clean_transcript) for phrase in EXPLANATORY_PHRASES)
+    reads_as_sentences = sum(w in FUNCTION_WORDS for w in words) / len(words) >= 0.2
 
     combined_score = (
         (keyword_coverage_ratio * 0.5)
@@ -210,6 +222,7 @@ def evaluate_answer(question: dict, transcript: str) -> dict:
         combined_score >= 0.55
         and len(words) >= 4
         and (keyword_coverage_ratio >= 0.5 or highest_similarity_ratio >= 0.5)
+        and reads_as_sentences  # a recited word list earns partial credit at most
     ):
         status = "correct"
         score = points
