@@ -341,6 +341,18 @@
     /* Ruled list rows. */
     .rule-row { border-top: 1px solid var(--color-line); }
 
+    /* Skeleton bar: holds a line's place until the API answers; the render replaces it. */
+    .skel {
+        display: block;
+        height: 0.75rem;
+        border-radius: 9999px;
+        background: rgb(0 0 0 / 0.08);
+        animation: skel-pulse 1.4s ease-in-out infinite;
+    }
+    .skel-num { display: inline-block; height: 0.8em; width: 3ch; vertical-align: middle; }
+    @keyframes skel-pulse { 50% { opacity: 0.45; } }
+    @media (prefers-reduced-motion: reduce) { .skel { animation: none; } }
+
     /* ---------- Chips ---------- */
     .pill {
         display: inline-flex;

@@ -145,7 +145,7 @@
                 <div id="studentDashboard" class="hidden pt-10">
                     <div class="dash p-5 sm:p-7">
                         <h3 class="eyebrow mb-6">My performance</h3>
-                        <div id="studentDashboardBody"></div>
+                        <div id="studentDashboardBody"><span class="sr-only">Loading…</span><div class="rule-row py-4"><span class="skel w-1/2" aria-hidden="true"></span><span class="skel w-1/4 mt-2" aria-hidden="true"></span></div><div class="rule-row py-4"><span class="skel w-1/2" aria-hidden="true"></span><span class="skel w-1/4 mt-2" aria-hidden="true"></span></div><div class="rule-row py-4"><span class="skel w-1/2" aria-hidden="true"></span><span class="skel w-1/4 mt-2" aria-hidden="true"></span></div></div>
                     </div>
                 </div>
 
@@ -156,11 +156,11 @@
                             <select id="paperSubjectFilter" class="field field-rect" aria-label="Subject"></select>
                             <input id="paperSearch" type="search" class="field field-rect" placeholder="Search papers…" aria-label="Search papers" disabled>
                         </div>
-                        <div id="studentAssignedPapersList"></div>
+                        <div id="studentAssignedPapersList"><span class="sr-only">Loading…</span><div class="rule-row py-4"><span class="skel w-1/2" aria-hidden="true"></span><span class="skel w-1/4 mt-2" aria-hidden="true"></span></div><div class="rule-row py-4"><span class="skel w-1/2" aria-hidden="true"></span><span class="skel w-1/4 mt-2" aria-hidden="true"></span></div><div class="rule-row py-4"><span class="skel w-1/2" aria-hidden="true"></span><span class="skel w-1/4 mt-2" aria-hidden="true"></span></div></div>
                     </div>
                     <div class="panel p-6 sm:p-8">
                         <h3 class="eyebrow mb-4">Past results</h3>
-                        <div id="studentPastResultsList"></div>
+                        <div id="studentPastResultsList"><span class="sr-only">Loading…</span><div class="rule-row py-4"><span class="skel w-1/2" aria-hidden="true"></span><span class="skel w-1/4 mt-2" aria-hidden="true"></span></div><div class="rule-row py-4"><span class="skel w-1/2" aria-hidden="true"></span><span class="skel w-1/4 mt-2" aria-hidden="true"></span></div><div class="rule-row py-4"><span class="skel w-1/2" aria-hidden="true"></span><span class="skel w-1/4 mt-2" aria-hidden="true"></span></div></div>
                     </div>
                 </div>
             </div>
@@ -223,19 +223,19 @@
             <dl data-reveal class="grid grid-cols-2 gap-px overflow-hidden rounded-panel border border-white/70 bg-line lg:grid-cols-4">
                 <div class="min-w-0 bg-surface px-6 py-6">
                     <dt class="eyebrow mb-3">Oral tests taken</dt>
-                    <dd id="kpiTotalTests" class="num text-4xl">0</dd>
+                    <dd id="kpiTotalTests" class="num text-4xl"><span class="skel skel-num" aria-hidden="true"></span></dd>
                 </div>
                 <div class="min-w-0 bg-surface px-6 py-6">
                     <dt class="eyebrow mb-3">Class average</dt>
-                    <dd id="kpiAvgScore" class="num text-4xl text-ok">0%</dd>
+                    <dd id="kpiAvgScore" class="num text-4xl text-ok"><span class="skel skel-num" aria-hidden="true"></span></dd>
                 </div>
                 <div class="min-w-0 bg-surface px-6 py-6">
                     <dt class="eyebrow mb-3">Needs review</dt>
-                    <dd id="kpiFlaggedStudents" class="num text-4xl">0</dd>
+                    <dd id="kpiFlaggedStudents" class="num text-4xl"><span class="skel skel-num" aria-hidden="true"></span></dd>
                 </div>
                 <div class="min-w-0 bg-surface px-6 py-6">
                     <dt class="eyebrow mb-3">Active papers</dt>
-                    <dd id="kpiActivePapers" class="num text-4xl">0</dd>
+                    <dd id="kpiActivePapers" class="num text-4xl"><span class="skel skel-num" aria-hidden="true"></span></dd>
                 </div>
             </dl>
 
@@ -313,7 +313,7 @@
                                 <th class="py-3"><span class="sr-only">Actions</span></th>
                             </tr>
                         </thead>
-                        <tbody id="staffPapersTbody"></tbody>
+                        <tbody id="staffPapersTbody"><tr><td colspan="6" class="py-4"><span class="sr-only">Loading…</span><span class="skel w-2/3" aria-hidden="true"></span></td></tr><tr><td colspan="6" class="py-4"><span class="skel w-1/2" aria-hidden="true"></span></td></tr><tr><td colspan="6" class="py-4"><span class="skel w-1/2" aria-hidden="true"></span></td></tr></tbody>
                     </table>
                 </div>
             </section>
@@ -339,7 +339,7 @@
                                 <th class="py-3"><span class="sr-only">Review</span></th>
                             </tr>
                         </thead>
-                        <tbody id="staffResultsTbody"></tbody>
+                        <tbody id="staffResultsTbody"><tr><td colspan="8" class="py-4"><span class="sr-only">Loading…</span><span class="skel w-2/3" aria-hidden="true"></span></td></tr><tr><td colspan="8" class="py-4"><span class="skel w-1/2" aria-hidden="true"></span></td></tr><tr><td colspan="8" class="py-4"><span class="skel w-1/2" aria-hidden="true"></span></td></tr></tbody>
                     </table>
                 </div>
             </section>
@@ -350,20 +350,20 @@
                     <h3 class="text-lg">Class analytics</h3>
                     <select id="analyticsPaperSelect" class="field field-rect max-w-xs" aria-label="Paper to analyse"></select>
                 </div>
-                <div id="analyticsBody"></div>
+                <div id="analyticsBody"><span class="sr-only">Loading…</span><div class="rule-row py-4"><span class="skel w-1/2" aria-hidden="true"></span><span class="skel w-1/4 mt-2" aria-hidden="true"></span></div><div class="rule-row py-4"><span class="skel w-1/2" aria-hidden="true"></span><span class="skel w-1/4 mt-2" aria-hidden="true"></span></div><div class="rule-row py-4"><span class="skel w-1/2" aria-hidden="true"></span><span class="skel w-1/4 mt-2" aria-hidden="true"></span></div></div>
             </section>
 
             <!-- Which topics the class struggles with, for the paper chosen above -->
             <section class="panel mt-6 p-6 sm:p-8">
                 <h3 class="mb-1 text-lg">Weakest topics</h3>
                 <p id="topicsPaperName" class="mb-4 text-sm text-muted"></p>
-                <div id="topicsBody"></div>
+                <div id="topicsBody"><span class="sr-only">Loading…</span><div class="rule-row py-4"><span class="skel w-1/2" aria-hidden="true"></span><span class="skel w-1/4 mt-2" aria-hidden="true"></span></div><div class="rule-row py-4"><span class="skel w-1/2" aria-hidden="true"></span><span class="skel w-1/4 mt-2" aria-hidden="true"></span></div><div class="rule-row py-4"><span class="skel w-1/2" aria-hidden="true"></span><span class="skel w-1/4 mt-2" aria-hidden="true"></span></div></div>
             </section>
 
             <!-- Who did what -->
             <section class="panel mt-6 p-6 sm:p-8">
                 <h3 class="mb-4 text-lg">Recent activity</h3>
-                <div id="auditList"></div>
+                <div id="auditList"><span class="sr-only">Loading…</span><div class="rule-row py-4"><span class="skel w-1/2" aria-hidden="true"></span><span class="skel w-1/4 mt-2" aria-hidden="true"></span></div><div class="rule-row py-4"><span class="skel w-1/2" aria-hidden="true"></span><span class="skel w-1/4 mt-2" aria-hidden="true"></span></div><div class="rule-row py-4"><span class="skel w-1/2" aria-hidden="true"></span><span class="skel w-1/4 mt-2" aria-hidden="true"></span></div></div>
             </section>
             </div>
 

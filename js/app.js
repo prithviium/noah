@@ -735,8 +735,6 @@ class AppController {
         document.getElementById('displayStudentId').innerText = currentUser.studentId || '—';
         this.showAvatar(currentUser.avatar);
         this.toggleStudentDashboard(false);
-        const listEl = document.getElementById('studentAssignedPapersList');
-        if (listEl && !listEl.children.length) listEl.innerHTML = '<p class="py-5 text-sm text-muted">Loading your papers…</p>';
 
         // Papers, attempt status and past results are independent: fetch together.
         const historyDone = this.renderStudentHistory();
@@ -2008,7 +2006,8 @@ class AppController {
         if (btn) btn.setAttribute('aria-expanded', String(open));
         if (!open) return;
         const target = holder.querySelector('td') || holder;
-        target.innerHTML = '<p class="py-3 text-xs text-muted">Loading answers…</p>';
+        target.innerHTML = '<div class="py-3"><span class="sr-only">Loading answers…</span>'
+            + '<span class="skel w-1/3" aria-hidden="true"></span><span class="skel mt-3 w-2/3" aria-hidden="true"></span><span class="skel mt-3 w-1/2" aria-hidden="true"></span></div>';
         try {
             const admin = window.authManager.isAdmin();
             const [answers, events] = await Promise.all([
