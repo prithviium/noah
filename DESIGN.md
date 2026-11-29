@@ -209,9 +209,14 @@ Backdrop recipe: panes blur 22px and saturate 1.7; buttons blur 14px and saturat
 ### Motion
 - Orbs drift on 42s, 54s and 48s alternating ease-in-out loops (translate plus scale).
 - Hue cross-fade between views: 1.1s ease.
-- Reveals: elements marked for reveal rise 16px and fade in on a spring (stiffness 100, damping 20) staggered by 70ms, via Motion.
-- Buttons lift 1px on hover and press down 1px at 0.985 scale; spring easing cubic-bezier(0.22, 1, 0.36, 1).
-- Reduced motion: orb drift, hue transition, button and nav transitions, the sheen and Motion reveals are all disabled; the status pulse and ping are stopped.
+- Reveals: on the landing page only, elements marked for reveal rise 16px and fade in on a spring (stiffness 100, damping 20) staggered by 70ms, via Motion. Inside the app, lists never stagger: a view (portal, dashboard, a student's page, the exam result) arrives once as a whole, 240ms, fading up 8px.
+- Tokens: hover in 150ms, out 120ms, press 90ms, a menu 200ms, one ease-out cubic-bezier(0.2, 0.8, 0.2, 1); no overshoot.
+- Buttons lift 1px on hover (mouse only, never left floating after a tap) and press down 1px at 0.985 scale.
+- Menus (class and student pickers) open with a 6px drop and fade; their chevron turns over while open; options are flat rows, the chosen one ticked; arrow keys, Home and End move through them and Escape returns to the button.
+- Selects carry one drawn chevron, 1.125rem in from the right, in every browser.
+- Focus: a 2px ink ring 2px off the control, drawn at once; fields instead take an ink border and a 3px soft ring (140ms).
+- Exam feedback settles in under the answer it judges (200ms); while an answer is being marked the clock stands empty and a 14px spinner says so.
+- Reduced motion: orb drift, hue transition, button and nav transitions, the sheen, Motion reveals, view arrivals and menu drops are all disabled (colours still change); the status pulse and ping are stopped.
 
 ### Named Rules
 **The Clearest Ply Rule.** The farther forward a surface sits, the clearer it should be. Modals and the widget are the topmost plies; they must not read as opaque white. The sign-in modal holds this: a 34 percent white pane over a sky-tinted 30 percent scrim with cool-tinted clear fields.

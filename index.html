@@ -106,7 +106,7 @@
         <section id="view-student-kiosk" class="view-panel hidden mx-auto w-full max-w-6xl px-5 py-12 sm:px-8 md:py-16">
 
             <div id="studentDetailStep">
-                <header data-reveal class="flex flex-wrap items-end justify-between gap-6 border-b border-line pb-8">
+                <header class="flex flex-wrap items-end justify-between gap-6 border-b border-line pb-8">
                     <div>
                         <h2 class="flex items-center gap-3 text-[clamp(1.75rem,4vw,2.5rem)] leading-tight"><img id="displayStudentAvatar" alt="" class="hidden h-12 w-12 rounded-full border border-line object-cover"><span>Hello, <span id="displayStudentName" class="text-muted">Student</span></span></h2>
                         <p class="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-muted">
@@ -116,8 +116,8 @@
                         </p>
                     </div>
 
-                    <div class="flex items-center gap-2">
-                        <button type="button" id="profileSettingsToggle" aria-expanded="false" aria-controls="studentPasswordPanel" class="btn btn-outline btn-sm">Change profile settings</button>
+                    <div class="grid w-full grid-cols-2 gap-2 sm:flex sm:w-auto sm:items-center">
+                        <button type="button" id="profileSettingsToggle" aria-expanded="false" aria-controls="studentPasswordPanel" class="btn btn-outline btn-sm">Profile settings</button>
                         <button type="button" data-action="logout" class="btn btn-outline btn-sm">Log out</button>
                     </div>
                 </header>
@@ -135,8 +135,14 @@
                     </div>
                     <form id="changePasswordForm" class="mt-4 grid max-w-md gap-3">
                         <p id="mustChangeNotice" class="hidden text-sm">Your teacher gave you a temporary password. Please choose your own.</p>
-                        <input type="password" id="currentPassword" required autocomplete="current-password" placeholder="Current password" aria-label="Current password" class="field">
-                        <input type="password" id="newPassword" required minlength="8" maxlength="72" autocomplete="new-password" placeholder="New password (at least 8 characters)" aria-label="New password" class="field">
+                        <div>
+                            <label for="currentPassword" class="field-label">Current password</label>
+                            <input type="password" id="currentPassword" required autocomplete="current-password" class="field">
+                        </div>
+                        <div>
+                            <label for="newPassword" class="field-label">New password <span class="font-normal">(at least 8 characters)</span></label>
+                            <input type="password" id="newPassword" required minlength="8" maxlength="72" autocomplete="new-password" class="field">
+                        </div>
                         <button type="submit" class="btn btn-primary btn-sm">Save new password</button>
                     </form>
                 </div>
@@ -167,11 +173,15 @@
 
 
             <!-- End-of-exam summary -->
-            <div id="examResultStep" class="hidden max-w-3xl">
-                <h2 id="resultPaperTitle" class="text-[clamp(1.5rem,3vw,2rem)] leading-tight">Paper</h2>
-                <p id="resultStudentName" class="mt-1 text-muted">Student</p>
+            <div id="examResultStep" class="hidden">
+                <header class="border-b border-line pb-8">
+                    <h2 id="resultPaperTitle" class="text-[clamp(1.75rem,4vw,2.5rem)] leading-tight">Paper</h2>
+                    <p id="resultStudentName" class="mt-2 text-muted">Student</p>
+                </header>
 
-                <div class="panel mt-10 grid items-end gap-x-14 gap-y-8 p-8 sm:grid-cols-[auto_minmax(0,1fr)]">
+                <!-- Score beside what to work on: the two halves of one result, on one line. -->
+                <div class="grid items-stretch gap-8 pt-10 lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-16">
+                <div class="panel grid items-end gap-x-14 gap-y-8 p-8 sm:grid-cols-[auto_minmax(0,1fr)]">
                     <div>
                         <p class="eyebrow mb-2">Final score</p>
                         <p id="resultScoreDisplay" class="num text-[clamp(4rem,12vw,7rem)] leading-none">0%</p>
@@ -186,7 +196,7 @@
                     </div>
                 </div>
 
-                <div class="panel mt-8 space-y-7 p-8">
+                <div class="panel space-y-7 p-8">
                     <div>
                         <p class="eyebrow mb-3">Struggling topics identified</p>
                         <div id="resultStrugglingTopics" class="flex flex-wrap gap-2"></div>
@@ -196,10 +206,11 @@
                         <p id="resultPronunciationNote" class="max-w-[65ch] text-sm text-ink-soft"></p>
                     </div>
                 </div>
+                </div>
 
-                <div class="mt-10 flex flex-wrap items-center gap-3">
-                    <button type="button" data-action="back-to-portal" class="btn btn-outline">Back to portal</button>
-                    <button type="button" data-action="print" class="btn btn-primary">Print report</button>
+                <div class="mt-10 grid gap-3 sm:flex sm:items-center">
+                    <button type="button" data-action="back-to-portal" class="btn btn-primary">Back to portal</button>
+                    <button type="button" data-action="print" class="btn btn-outline">Print report</button>
                 </div>
             </div>
 
@@ -208,7 +219,7 @@
 
         <!-- 3. ADMIN DASHBOARD -->
         <section id="view-staff-dashboard" class="view-panel hidden mx-auto w-full max-w-6xl px-5 py-12 sm:px-8 md:py-16">
-            <header data-reveal class="flex flex-wrap items-end justify-between gap-6 pb-8">
+            <header class="flex flex-wrap items-end justify-between gap-6 pb-8">
                 <div>
                     <h2 class="text-[clamp(1.75rem,4vw,2.5rem)] leading-tight">Management &amp; analytics</h2>
                 </div>
@@ -220,7 +231,7 @@
 
             <div id="adminMain">
             <!-- KPI strip: hairlines between cells come from the 1px grid gap over a line-colored ground. -->
-            <dl data-reveal class="grid grid-cols-2 gap-px overflow-hidden rounded-panel border border-white/70 bg-line lg:grid-cols-4">
+            <dl class="grid grid-cols-2 gap-px overflow-hidden rounded-panel border border-white/70 bg-line lg:grid-cols-4">
                 <div class="min-w-0 bg-surface px-6 py-6">
                     <dt class="eyebrow mb-3">Oral tests taken</dt>
                     <dd id="kpiTotalTests" class="num text-4xl"><span class="skel skel-num" aria-hidden="true"></span></dd>
@@ -334,11 +345,11 @@
                     <table class="stack-table w-full text-left text-sm md:min-w-[640px]">
                         <thead>
                             <tr class="border-b border-line">
-                                <th class="eyebrow py-3 pr-4">Title</th>
-                                <th class="eyebrow py-3 pr-4">Subject</th>
-                                <th class="eyebrow py-3 pr-4">Grade</th>
-                                <th class="eyebrow py-3 pr-4">Questions</th>
-                                <th class="eyebrow py-3 pr-4">Status</th>
+                                <th class="eyebrow whitespace-nowrap py-3 pr-4">Title</th>
+                                <th class="eyebrow whitespace-nowrap py-3 pr-4">Subject</th>
+                                <th class="eyebrow whitespace-nowrap py-3 pr-4">Grade</th>
+                                <th class="eyebrow whitespace-nowrap py-3 pr-4">Questions</th>
+                                <th class="eyebrow whitespace-nowrap py-3 pr-4">Status</th>
                                 <th class="py-3"><span class="sr-only">Actions</span></th>
                             </tr>
                         </thead>
@@ -358,13 +369,13 @@
                     <table class="stack-table w-full text-left text-sm md:min-w-[760px]">
                         <thead>
                             <tr class="border-b border-line">
-                                <th class="eyebrow py-3 pr-4">Student</th>
-                                <th class="eyebrow py-3 pr-4">Test</th>
-                                <th class="eyebrow py-3 pr-4">Date</th>
-                                <th class="eyebrow py-3 pr-4">Score</th>
-                                <th class="eyebrow py-3 pr-4">Status</th>
-                                <th class="eyebrow py-3 pr-4">Struggling topics</th>
-                                <th class="eyebrow py-3 pr-4">Speech recognition</th>
+                                <th class="eyebrow whitespace-nowrap py-3 pr-4">Student</th>
+                                <th class="eyebrow whitespace-nowrap py-3 pr-4">Test</th>
+                                <th class="eyebrow whitespace-nowrap py-3 pr-4">Date</th>
+                                <th class="eyebrow whitespace-nowrap py-3 pr-4">Score</th>
+                                <th class="eyebrow whitespace-nowrap py-3 pr-4">Status</th>
+                                <th class="eyebrow whitespace-nowrap py-3 pr-4">Weak topics</th>
+                                <th class="eyebrow whitespace-nowrap py-3 pr-4">Speech</th>
                                 <th class="py-3"><span class="sr-only">Review</span></th>
                             </tr>
                         </thead>
@@ -400,10 +411,10 @@
                 <h3 class="mb-1 text-lg">Teachers</h3>
                 <p class="mb-4 text-sm text-muted">Only you can see this. Each teacher signs in with their own email and password, and removing one signs them out at once.</p>
                 <div id="teacherList"></div>
-                <form id="addTeacherForm" class="mt-6 grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
-                    <input type="text" id="newTeacherName" required maxlength="100" autocomplete="off" placeholder="Name" aria-label="Teacher name" class="field">
-                    <input type="email" id="newTeacherEmail" required autocomplete="off" placeholder="Email" aria-label="Teacher email" class="field">
-                    <input type="password" id="newTeacherPassword" required minlength="8" maxlength="72" autocomplete="new-password" placeholder="Password (8+ characters)" aria-label="Teacher password" class="field">
+                <form id="addTeacherForm" class="mt-6 grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+                    <div><label for="newTeacherName" class="field-label">Name</label><input type="text" id="newTeacherName" required maxlength="100" autocomplete="off" class="field"></div>
+                    <div><label for="newTeacherEmail" class="field-label">Email</label><input type="email" id="newTeacherEmail" required autocomplete="off" class="field"></div>
+                    <div><label for="newTeacherPassword" class="field-label">Password <span class="font-normal">(8+ characters)</span></label><input type="password" id="newTeacherPassword" required minlength="8" maxlength="72" autocomplete="new-password" class="field"></div>
                     <button type="submit" class="btn btn-primary">Add teacher</button>
                 </form>
             </section>
@@ -415,18 +426,18 @@
                     <h3 class="text-2xl">Student dashboard</h3>
                     <div class="flex flex-wrap items-center gap-3">
                         <div class="relative" id="adminClassMenu">
-                            <button type="button" id="adminClassTrigger" aria-haspopup="listbox" aria-expanded="false" class="btn btn-outline btn-sm">
+                            <button type="button" id="adminClassTrigger" aria-haspopup="listbox" aria-controls="adminClassTabs" aria-expanded="false" class="btn btn-outline btn-sm">
                                 <span id="adminClassLabel">Select class</span>
-                                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>
+                                <svg class="chev" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>
                             </button>
-                            <div id="adminClassTabs" role="listbox" aria-label="Classes" class="glass !bg-white/90 absolute left-0 top-full z-20 mt-2 hidden max-h-72 min-w-[12rem] flex-col gap-2 overflow-y-auto p-3"></div>
+                            <div id="adminClassTabs" role="listbox" aria-label="Classes" class="menu glass !bg-white/95 absolute left-0 top-full z-20 mt-2 hidden max-h-80 min-w-[12rem] flex-col gap-0.5 overflow-y-auto p-1.5"></div>
                         </div>
                         <div class="relative" id="adminStudentMenu">
-                            <button type="button" id="adminStudentTrigger" aria-haspopup="listbox" aria-expanded="false" disabled class="btn btn-outline btn-sm">
+                            <button type="button" id="adminStudentTrigger" aria-haspopup="listbox" aria-controls="adminStudentList" aria-expanded="false" disabled class="btn btn-outline btn-sm">
                                 <span id="adminStudentLabel">Select a class first</span>
-                                <svg width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>
+                                <svg class="chev" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5"/></svg>
                             </button>
-                            <div id="adminStudentList" role="listbox" aria-label="Students" class="glass !bg-white/90 absolute left-0 top-full z-20 mt-2 hidden max-h-72 min-w-[18rem] flex-col gap-2 overflow-y-auto p-3"></div>
+                            <div id="adminStudentList" role="listbox" aria-label="Students" class="menu glass !bg-white/95 absolute left-0 top-full z-20 mt-2 hidden max-h-80 w-[min(26rem,calc(100vw-2.5rem))] flex-col gap-0.5 overflow-y-auto p-1.5"></div>
                         </div>
                     </div>
                 </div>
@@ -471,8 +482,6 @@
                     <p id="kioskQuestionText" class="text-[clamp(1.375rem,2.6vw,2rem)] leading-snug">Loading question...</p>
                 </div>
 
-                <div id="kioskFeedbackAlert" class="hidden"></div>
-
                 <div>
                     <div class="mb-2 flex items-baseline justify-between gap-4">
                         <label id="kioskTranscriptLabel" class="eyebrow">Your answer, transcribed live</label>
@@ -488,14 +497,17 @@
                         <span id="kioskMicNoticeText"></span>
                         <button type="button" id="kioskMicSpeakBtn" class="btn btn-outline btn-sm">Turn microphone on</button>
                     </div>
+                    <!-- The verdict lands under the answer it judges, so nothing above it moves. -->
+                    <div id="kioskFeedbackAlert" class="mt-4 hidden"></div>
                 </div>
 
-                <div class="flex flex-col gap-4 sm:flex-row sm:items-center">
-                    <button type="button" id="kioskNextBtn" class="btn btn-primary shrink-0" disabled>Next question</button>
-                    <div class="flex min-w-0 flex-1 items-center">
+                <!-- Type, then act: the field first, its button at the end of the same line. -->
+                <div class="flex flex-col gap-3 sm:flex-row sm:items-center">
+                    <div class="min-w-0 flex-1">
                         <label for="kioskTextInput" class="sr-only">Type your answer</label>
-                        <input type="text" id="kioskTextInput" placeholder="Or type your answer..." class="field" autocomplete="off">
+                        <input type="text" id="kioskTextInput" placeholder="Or type your answer…" class="field" autocomplete="off">
                     </div>
+                    <button type="button" id="kioskNextBtn" class="btn btn-primary shrink-0 max-sm:w-full" disabled>Next question</button>
                 </div>
             </div>
         </div>
@@ -644,7 +656,7 @@
 
     <!-- NOAH VOICE WIDGET (students only) -->
     <div id="noahWidgetContainer" class="fixed bottom-5 right-5 z-40 hidden">
-        <button type="button" id="widgetToggleBtn" class="relative grid size-14 place-items-center rounded-full glass-ink text-white transition duration-200 hover:scale-105 active:scale-95" aria-label="Open NOAH voice assistant" aria-expanded="false" aria-controls="noahWidgetWindow">
+        <button type="button" id="widgetToggleBtn" class="relative grid size-14 place-items-center rounded-full glass-ink text-white transition duration-150 ease-[cubic-bezier(.2,.8,.2,1)] hover:-translate-y-px active:translate-y-px active:scale-[.985]" aria-label="Open NOAH voice assistant" aria-expanded="false" aria-controls="noahWidgetWindow">
             <svg viewBox="0 0 24 24" class="size-7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2M20 14h2M15 13v2M9 13v2"/></svg>
             <span class="absolute right-0 top-0 size-3.5 rounded-full bg-accent">
                 <span class="absolute inset-0 animate-ping rounded-full bg-accent"></span>
@@ -683,7 +695,7 @@
 
     <footer class="border-t border-line">
         <div class="eyebrow mx-auto flex max-w-6xl items-center justify-between gap-4 px-5 py-6 sm:px-8">
-            <span>© 2026 Cognify Institute</span>
+            <span><span class="font-sans">©</span> 2026 Cognify Institute</span>
         </div>
     </footer>
 

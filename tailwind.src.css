@@ -36,6 +36,17 @@
     --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+/* Motion tokens for the working app (one set, every control): hover in fast,
+   out a touch faster, press quickest; one ease-out, no overshoot. */
+:root {
+    --m-in: 150ms;
+    --m-out: 120ms;
+    --m-press: 90ms;
+    --m-panel: 200ms;
+    --m-view: 240ms;
+    --ease: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
 @font-face {
     font-family: 'Hanken Grotesk';
     src: url('/fonts/HankenGrotesk-Variable.woff2') format('woff2');
@@ -75,6 +86,9 @@
     html {
         background: var(--color-canvas);
         -webkit-text-size-adjust: 100%;
+        /* Room for the scrollbar is always kept, so switching between a short and
+           a long view never shifts the whole page sideways. */
+        scrollbar-gutter: stable;
     }
 
     body {
@@ -105,9 +119,11 @@
         color: #fff;
     }
 
-    :where(a, button, input, select, textarea, [tabindex]):focus-visible {
+    /* The focus ring: drawn at once (never animated), 2px off the control. */
+    :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
         outline: 2px solid var(--color-accent);
-        outline-offset: 3px;
+        outline-offset: 2px;
+        transition: none;
     }
 
     table {
@@ -262,12 +278,20 @@
         letter-spacing: 0.005em;
         cursor: pointer;
         white-space: nowrap;
-        transition: transform 0.25s var(--ease-spring), box-shadow 0.25s var(--ease-spring),
-            background-color 0.25s ease, border-color 0.25s ease, opacity 0.2s ease;
+        transition-property: transform, box-shadow, background-color, border-color, color, opacity;
+        transition-duration: var(--m-out);
+        transition-timing-function: var(--ease);
     }
-    .btn:hover { transform: translateY(-1px); }
-    .btn:active { transform: translateY(1px) scale(0.985); }
+    /* Hover steps up 1px for a mouse only (a tap never leaves a button floating);
+       press sinks 1px below rest on every pointer. */
+    @media (hover: hover) and (pointer: fine) {
+        .btn:hover:not(:disabled) { transform: translateY(-1px); transition-duration: var(--m-in); }
+    }
+    .btn:active:not(:disabled) { transform: translateY(1px) scale(0.985); transition-duration: var(--m-press); }
     .btn:disabled { opacity: 0.45; cursor: not-allowed; transform: none; }
+    /* A chevron in a menu button turns over while its menu is open. */
+    .btn > svg.chev { transition: transform var(--m-panel) var(--ease); }
+    .btn[aria-expanded="true"] > svg.chev { transform: rotate(180deg); }
 
     /* Flat charcoal: the one primary action on any screen. Still a pill. */
     .btn-primary, .glass-ink {
@@ -324,13 +348,28 @@
         -webkit-backdrop-filter: blur(10px);
         backdrop-filter: blur(10px);
         box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.1);
-        transition: border-color 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+        transition: border-color 140ms var(--ease), background-color 140ms var(--ease), box-shadow 140ms var(--ease);
     }
     .field-rect { border-radius: 0.75rem; }
+    /* One drawn chevron for every select (the browser's own arrow sits at a
+       different place and size in each browser). */
+    select.field {
+        -webkit-appearance: none;
+        appearance: none;
+        padding-right: 2.75rem;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23111' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: right 1.125rem center;
+        background-size: 12px 12px;
+        cursor: pointer;
+        text-overflow: ellipsis;
+    }
     input.field-rect { -webkit-appearance: none; appearance: none; }
     .field::placeholder { color: var(--color-muted); }
     .field:hover { background: rgb(0 0 0 / 0.14); }
-    .field:focus { border-color: var(--color-accent); background: rgb(255 255 255 / 0.55); }
+    .field:focus { border-color: var(--color-accent); background-color: rgb(255 255 255 / 0.55); box-shadow: 0 0 0 3px rgb(17 17 17 / 0.12); }
+    .field:focus-visible { outline: none; } /* the border and soft ring above are the focus mark */
+    label.field-label { display: block; margin-bottom: 0.375rem; font-size: 0.8125rem; font-weight: 500; color: var(--color-muted); }
 
     .float-shadow {
         box-shadow:
@@ -340,6 +379,73 @@
 
     /* Ruled list rows. */
     .rule-row { border-top: 1px solid var(--color-line); }
+
+    /* ---------- Menus (class and student pickers) ---------- */
+    /* Opens with a 6px drop and a fade; options are flat rows, the chosen one ticked. */
+    .menu:not(.hidden) { animation: menu-drop var(--m-panel) var(--ease) both; }
+    .menu-option {
+        display: flex;
+        width: 100%;
+        min-height: 2.75rem;
+        align-items: center;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 0 0.875rem;
+        border-radius: 0.625rem;
+        text-align: left;
+        font-size: 0.9375rem;
+        color: var(--color-ink);
+        cursor: pointer;
+        transition: background-color var(--m-out) var(--ease);
+    }
+    .menu-option:hover, .menu-option:focus-visible { background: rgb(0 0 0 / 0.055); transition-duration: var(--m-in); }
+    .menu-option:focus-visible { outline-offset: -2px; }
+    .menu-option[aria-selected="true"] { font-weight: 600; }
+    .menu-option[aria-selected="true"]::after {
+        content: "";
+        flex: none;
+        width: 12px;
+        height: 12px;
+        background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none' stroke='%23111' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 6.2 5 8.5l4.5-5'/%3E%3C/svg%3E") no-repeat center;
+    }
+    @keyframes menu-drop { from { opacity: 0; transform: translateY(-6px); } to { opacity: 1; transform: none; } }
+
+    /* ---------- Views ---------- */
+    /* The working views (portal, dashboard, a student's page, the result) arrive
+       once when opened: a short fade and an 8px rise. Lists inside never stagger. */
+    #view-student-kiosk:not(.hidden), #view-staff-dashboard:not(.hidden),
+    #adminStudentPage:not(.hidden), #adminMain:not(.hidden), #examResultStep:not(.hidden), #studentDetailStep:not(.hidden) {
+        animation: view-in var(--m-view) var(--ease) both;
+    }
+    @keyframes view-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+    /* A fresh line of exam feedback settles in rather than popping. */
+    #kioskFeedbackAlert:not(.hidden) { animation: view-in var(--m-panel) var(--ease) both; }
+
+    /* On a phone the voice-assistant button floats over the page's foot: the
+       portal gets room below its last row so nothing stays under it. */
+    @media (max-width: 639px) { #view-student-kiosk { padding-bottom: 6.5rem; } }
+
+    /* A small working mark: a 14px ring turning once a second. */
+    .spinner {
+        display: inline-block;
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        border: 2px solid rgb(0 0 0 / 0.14);
+        border-top-color: var(--color-ink);
+        animation: spin 1s linear infinite;
+        vertical-align: -2px;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    @media (prefers-reduced-motion: reduce) {
+        .menu:not(.hidden), #kioskFeedbackAlert:not(.hidden),
+        #view-student-kiosk:not(.hidden), #view-staff-dashboard:not(.hidden),
+        #adminStudentPage:not(.hidden), #adminMain:not(.hidden), #examResultStep:not(.hidden), #studentDetailStep:not(.hidden) { animation: none; }
+        .btn, .btn > svg.chev, .menu-option { transition-property: background-color, border-color, color, opacity; }
+        .btn:active:not(:disabled) { transform: none; }
+        .spinner { animation-duration: 2.4s; }
+    }
 
     /* Skeleton bar: holds a line's place until the API answers; the render replaces it. */
     .skel {

@@ -492,6 +492,9 @@ class AppController {
 
     handleLogout() {
         window.authManager.logout();
+        // A shared computer: the next student must never see this one's result.
+        document.getElementById('examResultStep').classList.add('hidden');
+        document.getElementById('studentDetailStep').classList.remove('hidden');
         this.updateUserAuthHeaderUI();
         this.switchView('landing');
         if (this.embedRole) this.openAuthModal(this.embedRole === 'admin' ? 'admin' : 'student');
@@ -790,22 +793,28 @@ class AppController {
                 const closed = paper.closesAt && new Date(paper.closesAt) <= now;
                 const minutes = paper.timeLimitMinutes || paper.questionCount * 3;
                 const openNote = notYet ? `Opens ${this.when(paper.opensAt)}` : closed ? 'Closed' : paper.closesAt ? `Closes ${this.when(paper.closesAt)}` : '';
+                // Labels sit on a line of their own, so the facts line never breaks around a chip.
+                const chips = [
+                    paper.language === 'hi' ? '<span class="pill" lang="hi">हिंदी</span>' : '',
+                    paper.practice ? '<span class="pill pill-accent">Practice</span>' : '',
+                    retake ? '<span class="pill pill-ok">Retake approved</span>' : '',
+                ].join('');
+                const note = locked ? 'Your teacher must approve another attempt.' : openNote;
                 return `
-                <div data-reveal class="rule-row grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 py-5">
+                <div class="rule-row flex flex-col gap-4 py-5 sm:flex-row sm:items-center sm:justify-between sm:gap-6">
                     <div class="min-w-0">
-                        <p class="text-lg leading-snug">${this.esc(paper.title)}</p>
-                        <p class="mt-1 text-xs text-muted">${this.esc(paper.gradeLevel)} · ${paper.questionCount} oral questions · ${minutes} min
-                            ${paper.language === 'hi' ? '<span class="pill ml-2" lang="hi">हिंदी</span>' : ''}${paper.practice ? '<span class="pill pill-accent ml-2">Practice</span>' : ''}${openNote ? `<span class="pill ml-2">${this.esc(openNote)}</span>` : ''}${locked ? '<span class="pill ml-2">Attempted</span>' : ''}${retake ? '<span class="pill pill-ok ml-2">Retake approved</span>' : ''}</p>
-                        ${locked ? '<p class="mt-1 text-xs text-muted">Your teacher must approve another attempt.</p>' : ''}
+                        <p class="text-lg leading-snug"${this.langAttr(paper.title)}>${this.esc(paper.title)}</p>
+                        <p class="mt-1 text-sm text-muted">${this.esc(paper.gradeLevel)} · ${paper.questionCount} ${paper.questionCount === 1 ? 'question' : 'questions'} · ${minutes} min</p>
+                        ${chips ? `<div class="mt-2 flex flex-wrap gap-2">${chips}</div>` : ''}
+                        ${note ? `<p class="mt-2 text-xs text-muted">${this.esc(note)}</p>` : ''}
                     </div>
                     ${locked
-                        ? '<button type="button" disabled class="btn btn-outline btn-sm">Attempted</button>'
+                        ? '<button type="button" disabled class="btn btn-outline btn-sm shrink-0 max-sm:w-full sm:min-w-36">Attempted</button>'
                         : notYet || closed
-                        ? `<button type="button" disabled class="btn btn-outline btn-sm">${notYet ? 'Not open yet' : 'Closed'}</button>`
-                        : `<button type="button" data-start-paper="${this.esc(paper.id)}" class="btn ${paper.practice ? 'btn-outline' : 'btn-primary'} btn-sm">${paper.practice ? 'Practise' : retake ? 'Retake exam' : 'Start exam'}</button>`}
+                        ? `<button type="button" disabled class="btn btn-outline btn-sm shrink-0 max-sm:w-full sm:min-w-36">${notYet ? 'Not open yet' : 'Closed'}</button>`
+                        : `<button type="button" data-start-paper="${this.esc(paper.id)}" class="btn ${paper.practice ? 'btn-outline' : 'btn-primary'} btn-sm shrink-0 max-sm:w-full sm:min-w-36">${paper.practice ? 'Practise' : retake ? 'Retake exam' : 'Start exam'}</button>`}
                 </div>`;
             }).join('');
-            this.revealIn(studentPapersList);
         };
         if (studentPapersList && subjectSel && searchEl) {
             const keep = subjectSel.value;
@@ -1007,7 +1016,7 @@ class AppController {
                 container.innerHTML = `<p class="rule-row py-5 text-sm text-muted">No oral exams taken yet.</p>`;
             } else {
                 container.innerHTML = results.map(r => `
-                    <div data-reveal class="rule-row py-4">
+                    <div class="rule-row py-4">
                         <div class="flex items-start justify-between gap-4">
                             <div class="min-w-0">
                                 <p>${this.esc(r.testTitle)}</p>
@@ -1023,7 +1032,6 @@ class AppController {
                     </div>
                 `).join('');
             }
-            this.revealIn(container);
         }
     }
 
@@ -1308,7 +1316,10 @@ class AppController {
         s.pendingAnswer = transcript;
 
         const transcriptBox = document.getElementById('kioskTranscriptBox');
-        transcriptBox.innerHTML = `<span class="animate-pulse text-accent">[NOAH Core] Evaluating response for conceptual completeness and full explanation...</span><br/><span class="text-ink">${this.esc(transcript || '[No answer given]')}</span>`;
+        transcriptBox.innerHTML = `<span class="mb-2 flex items-center gap-2 text-xs text-muted"><span class="spinner" aria-hidden="true"></span>Marking your answer…</span><span class="text-ink">${this.esc(transcript) || '<span class="text-muted">No answer given</span>'}</span>`;
+        // The window is closed: the clock and its bar stand empty rather than frozen mid-count.
+        document.getElementById('kioskTimer').innerText = '';
+        document.getElementById('kioskTimerBar').style.transform = 'scaleX(0)';
 
         if (window.audioVisualizer) {
             window.audioVisualizer.setMode('listening');
@@ -1377,6 +1388,8 @@ class AppController {
                 return;
             }
 
+            // Marked: the working line goes, the student's own words stay above the verdict.
+            transcriptBox.innerHTML = `<span class="text-ink">${this.esc(transcript) || '<span class="text-muted">No answer given</span>'}</span>`;
             const feedbackAlert = document.getElementById('kioskFeedbackAlert');
             feedbackAlert.classList.remove('hidden');
             const tone = gradeResult.status === 'correct'
@@ -1384,7 +1397,7 @@ class AppController {
                 : gradeResult.status === 'partially_correct'
                     ? { box: 'border-accent/30 bg-accent-wash', badge: 'pill pill-accent' }
                     : { box: 'border-line bg-sunken', badge: 'pill' };
-            feedbackAlert.className = `rounded-xl border p-4 ${tone.box}`;
+            feedbackAlert.className = `mt-4 rounded-xl border p-4 ${tone.box}`;
             feedbackAlert.innerHTML = `
                 <p class="mb-2 flex flex-wrap items-center gap-2">
                     <span class="eyebrow">NOAH verdict</span>
@@ -1731,18 +1744,27 @@ class AppController {
                     return `
                     <tr class="border-b border-line transition hover:bg-sunken">
                         <td data-label="Student" class="whitespace-nowrap py-4 pr-4"><div>${this.esc(r.studentName)}<span class="block text-xs text-muted">${this.esc(r.studentId)} · ${this.esc(r.gradeLevel)}</span></div></td>
-                        <td data-label="Test" class="py-4 pr-4">${this.esc(r.testTitle)}</td>
+                        <td data-label="Test" class="min-w-40 py-4 pr-4"${this.langAttr(r.testTitle)}>${this.esc(r.testTitle)}</td>
                         <td data-label="Date" class="num whitespace-nowrap py-4 pr-4 text-muted">${this.esc(this.when(r.date))}</td>
                         <td data-label="Score" class="num py-4 pr-4 ${r.score >= 80 ? 'text-ok' : r.score >= 60 ? 'text-ink' : 'text-muted'}">${this.esc(r.score)}%</td>
-                        <td data-label="Status" class="py-4 pr-4"><span class="pill ${r.status === 'Pass' ? 'pill-ok' : 'pill-bad'}">${this.esc(r.status)}</span>${r.fallbackGraded ? '<span class="pill pill-accent ml-1">Check grading</span>' : ''}${r.integrityFlags ? `<span class="pill pill-accent ml-1">${this.esc(r.integrityFlags)} flag${r.integrityFlags === 1 ? '' : 's'}</span>` : ''}</td>
-                        <td data-label="Struggling topics" class="py-4 pr-4 text-xs text-muted">${this.esc(r.strugglingTopics.join(', ') || 'None')}</td>
-                        <td data-label="Speech recognition" class="py-4 pr-4 text-xs ${note.includes('FLAGGED') ? 'text-bad' : 'text-muted'}">${this.esc(note)}</td>
+                        <td data-label="Status" class="py-4 pr-4"><div class="flex flex-wrap gap-1"><span class="pill ${r.status === 'Pass' ? 'pill-ok' : 'pill-bad'}">${this.esc(r.status)}</span>${r.fallbackGraded ? '<span class="pill pill-accent">Check grading</span>' : ''}${r.integrityFlags ? `<span class="pill pill-accent">${this.esc(r.integrityFlags)} flag${r.integrityFlags === 1 ? '' : 's'}</span>` : ''}</div></td>
+                        <td data-label="Weak topics" class="py-4 pr-4 text-xs text-muted">${this.esc(r.strugglingTopics.join(', ') || 'None')}</td>
+                        <td data-label="Speech" class="whitespace-nowrap py-4 pr-4 text-sm ${note.includes('FLAGGED') ? 'text-bad' : 'text-muted'}" title="${this.esc(note)}">${this.esc(this.speechShort(note))}</td>
                         <td data-label="" class="py-2 text-right"><button type="button" data-review-result="${this.esc(r.id)}" class="btn btn-outline btn-sm" aria-expanded="false">Review</button></td>
                     </tr>
                     <tr id="review-${this.esc(r.id)}" class="hidden border-b border-line"><td colspan="8"></td></tr>`;
                 }).join('');
             }
         }
+    }
+
+    // The submissions table shows the recogniser's verdict in two words; the full note is its tooltip.
+    speechShort(note) {
+        const pct = (note.match(/(\d+)%/) || [])[1];
+        if (!note || note.startsWith('No spoken')) return 'Not measured';
+        if (note.includes('FLAGGED')) return `Poor · ${pct}%`;
+        if (note.includes('moderately')) return `Fair · ${pct}%`;
+        return pct ? `Clear · ${pct}%` : note;
     }
 
     renderAnalyticsPicker(papers) {
@@ -1785,10 +1807,10 @@ class AppController {
             <p class="mb-4 text-sm text-muted">${this.esc(d.sittings)} finished ${d.sittings === 1 ? 'sitting' : 'sittings'} · class average <span class="text-ink">${this.esc(d.averagePercent ?? 0)}%</span>.
                 Teacher-adjusted grades are included.</p>
             <div class="relative overflow-x-auto">
-                <table class="w-full text-left text-sm md:min-w-[640px]">
+                <table class="w-full table-fixed text-left text-sm md:min-w-[640px]">
                     <thead><tr class="border-b border-line">
-                        <th class="eyebrow py-3 pr-4">Question</th><th class="eyebrow py-3 pr-4">Topic</th>
-                        <th class="eyebrow py-3 pr-4">Average</th><th class="eyebrow py-3 pr-4">Right / Part / Wrong</th>
+                        <th class="eyebrow w-[42%] whitespace-nowrap py-3 pr-4">Question</th><th class="eyebrow w-[20%] whitespace-nowrap py-3 pr-4">Topic</th>
+                        <th class="eyebrow w-[22%] whitespace-nowrap py-3 pr-4">Average</th><th class="eyebrow w-[16%] whitespace-nowrap py-3 pr-4">Right / Part / Wrong</th>
                     </tr></thead>
                     <tbody>${d.questions.map(q => `
                         <tr class="border-b border-line align-top">
@@ -1808,10 +1830,10 @@ class AppController {
         const bar = pct => `<span class="inline-block h-1.5 w-24 overflow-hidden rounded-full bg-line align-middle"><span class="block h-full" style="width:${pct}%;background:${this.scoreColor(pct)}"></span></span>`;
         return `
             <div class="relative overflow-x-auto">
-                <table class="w-full text-left text-sm md:min-w-[520px]">
+                <table class="w-full table-fixed text-left text-sm md:min-w-[520px]">
                     <thead><tr class="border-b border-line">
-                        <th class="eyebrow w-12 py-3 pr-4">Rank</th><th class="eyebrow py-3 pr-4">Topic</th>
-                        <th class="eyebrow py-3 pr-4">Average</th><th class="eyebrow py-3 pr-4">Answers</th>
+                        <th class="eyebrow w-[8%] whitespace-nowrap py-3 pr-4">Rank</th><th class="eyebrow w-[34%] whitespace-nowrap py-3 pr-4">Topic</th>
+                        <th class="eyebrow w-[42%] whitespace-nowrap py-3 pr-4">Average</th><th class="eyebrow w-[16%] whitespace-nowrap py-3 pr-4">Answers</th>
                     </tr></thead>
                     <tbody>${d.topics.map((t, i) => `
                         <tr class="border-b border-line align-top">
@@ -1870,7 +1892,6 @@ class AppController {
         main.classList.toggle('hidden', open);
         btn.setAttribute('aria-pressed', String(open));
         btn.textContent = open ? 'Back to management' : 'Student dashboard';
-        if (open) this.revealIn(page);
     }
 
     renderAdminClasses() {
@@ -1902,7 +1923,7 @@ class AppController {
             hint.classList.remove('hidden');
         };
         const renderClassOptions = (current) => {
-            tabs.innerHTML = names.map(n => `<button type="button" role="option" data-class="${this.esc(n)}" aria-selected="${n === current}" class="btn btn-sm w-full ${n === current ? 'btn-primary' : 'btn-outline'}">${this.esc(n)}</button>`).join('');
+            tabs.innerHTML = names.map(n => `<button type="button" role="option" data-class="${this.esc(n)}" aria-selected="${n === current}" class="menu-option">${this.esc(n)}</button>`).join('');
         };
         const setClassMenu = (open) => {
             tabs.classList.toggle('hidden', !open);
@@ -1920,24 +1941,26 @@ class AppController {
         };
         const showStudent = (s) => {
             label.textContent = `${s.name} · ${s.id}`;
+            list.querySelectorAll('[data-student]').forEach(o => o.setAttribute('aria-selected', String(o.dataset.student === s.id)));
+            if (list.contains(document.activeElement)) trigger.focus(); // keyboard picks return to the button
             setMenu(false);
             document.getElementById('adminStudentHeading').textContent = `${s.name} · ${s.id} · ${this.adminClass}`;
             hint.classList.add('hidden');
             panel.classList.remove('hidden');
             this.renderStudentDashboard(s.results, 'adminStudentDashboardBody');
             this.renderAdminStudentTools(s);
-            this.revealIn(panel);
         };
         const pickClass = (name) => {
             this.adminClass = name;
             classLabel.textContent = name;
+            if (tabs.contains(document.activeElement)) classTrigger.focus();
             setClassMenu(false);
             renderClassOptions(name);
             const students = Object.values(classes[name]).sort((x, y) => x.name.localeCompare(y.name));
             trigger.disabled = false;
             list.innerHTML = students.map(s => {
                 const avg = s.results.length ? Math.round(s.results.reduce((t, r) => t + (Number(r.score) || 0), 0) / s.results.length) + '%' : 'no exams';
-                return `<button type="button" role="option" data-student="${this.esc(s.id)}" class="btn btn-outline btn-sm w-full justify-between">${this.esc(s.name)} <span class="num text-muted">${this.esc(s.id)} · ${avg}</span></button>`;
+                return `<button type="button" role="option" data-student="${this.esc(s.id)}" aria-selected="false" class="menu-option"><span class="min-w-0 truncate">${this.esc(s.name)}</span> <span class="num ml-auto shrink-0 text-xs text-muted">${this.esc(s.id)} · ${avg}</span></button>`;
             }).join('');
             resetStudent(`Select a student (${students.length})`);
             blank('Now pick a student to see their performance.');
@@ -1988,9 +2011,27 @@ class AppController {
             });
             document.addEventListener('keydown', (e) => {
                 if (e.key === 'Escape') {
+                    // Focus inside an open menu goes back to its button before the menu closes.
+                    const open = document.activeElement?.closest?.('[role="listbox"]');
+                    if (open) document.querySelector(`[aria-controls="${open.id}"]`)?.focus();
                     closeMenu('', 'adminStudentList', 'adminStudentTrigger');
                     closeMenu('', 'adminClassTabs', 'adminClassTrigger');
+                    return;
                 }
+                // Arrow keys: on the button they open the menu at the chosen (or first)
+                // option; inside it they move between options, Home and End jump.
+                const trig = e.target.closest?.('[aria-haspopup="listbox"]');
+                const list = e.target.closest?.('[role="listbox"]') || (trig && document.getElementById(trig.getAttribute('aria-controls')));
+                if (!list || !['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(e.key)) return;
+                e.preventDefault();
+                if (trig && !trig.disabled && trig.getAttribute('aria-expanded') !== 'true') trig.click();
+                const opts = [...list.querySelectorAll('[role="option"]')];
+                if (!opts.length) return;
+                if (trig) return (list.querySelector('[aria-selected="true"]') || opts[e.key === 'ArrowUp' || e.key === 'End' ? opts.length - 1 : 0]).focus();
+                const i = opts.indexOf(document.activeElement);
+                const next = e.key === 'Home' ? 0 : e.key === 'End' ? opts.length - 1
+                    : Math.max(0, Math.min(opts.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)));
+                opts[next].focus();
             });
         }
     }
