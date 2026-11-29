@@ -1,6 +1,6 @@
 /**
  * Cognify - NOAH Voice Engine
- * Manages SpeechSynthesis (Ultron Persona TTS) and continuous SpeechRecognition
+ * Manages SpeechSynthesis (NOAH's spoken voice) and continuous SpeechRecognition
  * (STT) that stays open across pauses for a whole answer window.
  */
 
@@ -14,9 +14,10 @@ class VoiceEngine {
         this.audioContext = null;
         this.selectedVoice = null;
 
-        // Configuration for Ultron persona voice
-        this.pitch = 0.65; // Deep robotic pitch
-        this.rate = 0.92;  // Measured, deliberate speed
+        // The voice's own pitch and pace: pulling either away from 1 is what makes
+        // a synthetic voice sound robotic (0.65 / 0.92 here made every voice drone).
+        this.pitch = 1;
+        this.rate = 1;
 
         this.initVoices();
         this.initRecognition();
@@ -132,12 +133,7 @@ class VoiceEngine {
     initVoices() {
         if (!this.synth) return;
         const loadVoices = () => {
-            const voices = this.synth.getVoices();
-            // Prefer deep male or robotic English voices if available
-            this.selectedVoice = voices.find(v => 
-                (v.name.includes('Google') || v.name.includes('Natural') || v.name.includes('Male') || v.lang.startsWith('en')) &&
-                !v.name.includes('Female')
-            ) || voices[0] || null;
+            this.selectedVoice = VoiceEngine.bestVoice(this.synth.getVoices(), 'en');
         };
 
         loadVoices();
@@ -171,7 +167,28 @@ class VoiceEngine {
 
     // A voice that can read Hindi, looked up when needed: voices load late.
     _hindiVoice() {
-        return (this.synth ? this.synth.getVoices() : []).find(v => v.lang.replace('_', '-').toLowerCase().startsWith('hi')) || null;
+        return VoiceEngine.bestVoice(this.synth ? this.synth.getVoices() : [], 'hi');
+    }
+
+    // The most natural-sounding voice for a language. Browsers list dozens, and
+    // the first is often a novelty voice (macOS: Albert, Zarvox, Bad News…).
+    // Edge's "Natural" voices and Chrome's Google voices are neural and sound
+    // closest to a person; Apple's Premium/Enhanced ones come next.
+    static bestVoice(voices, lang) {
+        const novelty = /^(albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|fred|junior|ralph|kathy|eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley)\b/i;
+        const score = (v) => {
+            let s = 0;
+            if (/natural|neural|online/i.test(v.name)) s += 100;
+            if (/google/i.test(v.name)) s += 60;
+            if (/premium|enhanced|siri/i.test(v.name)) s += 50;
+            if (!v.localService) s += 10;
+            if (/^en[-_](in|us|gb)/i.test(v.lang)) s += 5; // the class's own accents first
+            if (/^en[-_]in/i.test(v.lang)) s += 3;
+            if (novelty.test(v.name)) s -= 1000;
+            return s;
+        };
+        const ofLang = voices.filter(v => v.lang.replace('_', '-').toLowerCase().startsWith(lang));
+        return ofLang.sort((a, b) => score(b) - score(a))[0] || (lang === 'en' ? voices[0] || null : null);
     }
 
     speak(text, onEndCallback, onStartCallback) {
