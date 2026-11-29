@@ -77,6 +77,8 @@ class TestPaper(Base):
     # When students may start it (UTC); None = no limit on that side.
     opens_at = Column(DateTime, nullable=True)
     closes_at = Column(DateTime, nullable=True)
+    # A practice paper can be sat any number of times; its scores are never recorded as results.
+    practice = Column(Boolean, nullable=True)
     questions = Column(JSON, nullable=False, default=list)
     created_at = Column(DateTime, default=datetime.utcnow)
 
@@ -120,6 +122,9 @@ class ExamAttempt(Base):
     subject_id = Column(String, nullable=True)
     question_count = Column(Integer, nullable=False)
     time_limit_seconds = Column(Integer, nullable=True)  # the paper's limit when the sitting began; None = 3 min per question
+    practice = Column(Boolean, nullable=True)
+    # A practice sitting ends without a Result row, so this marks it finished.
+    finished_at = Column(DateTime, nullable=True)
     result_id = Column(String, ForeignKey("results.id"), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 

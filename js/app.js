@@ -628,6 +628,7 @@ class AppController {
                     active: true,
                     durationMinutes: 10,
                     timeLimitMinutes: limit ? Number(limit) : null,
+                    practice: document.getElementById('parsedPaperPractice').checked,
                     opensAt: utc('parsedPaperOpensAt'),
                     closesAt: utc('parsedPaperClosesAt'),
                     questions: this.pendingParsedPaper.questions
@@ -639,6 +640,7 @@ class AppController {
 
                     document.getElementById('extractedQuestionsPreviewContainer').classList.add('hidden');
                     ['parsedPaperTimeLimit', 'parsedPaperOpensAt', 'parsedPaperClosesAt'].forEach(id => { document.getElementById(id).value = ''; });
+                    document.getElementById('parsedPaperPractice').checked = false;
                     this.pendingParsedPaper = null;
                     fileInput.value = '';
 
@@ -790,14 +792,14 @@ class AppController {
                     <div class="min-w-0">
                         <p class="text-lg leading-snug">${this.esc(paper.title)}</p>
                         <p class="mt-1 text-xs text-muted">${this.esc(paper.gradeLevel)} · ${paper.questionCount} oral questions · ${minutes} min
-                            ${openNote ? `<span class="pill ml-2">${this.esc(openNote)}</span>` : ''}${locked ? '<span class="pill ml-2">Attempted</span>' : ''}${retake ? '<span class="pill pill-ok ml-2">Retake approved</span>' : ''}</p>
+                            ${paper.practice ? '<span class="pill pill-accent ml-2">Practice</span>' : ''}${openNote ? `<span class="pill ml-2">${this.esc(openNote)}</span>` : ''}${locked ? '<span class="pill ml-2">Attempted</span>' : ''}${retake ? '<span class="pill pill-ok ml-2">Retake approved</span>' : ''}</p>
                         ${locked ? '<p class="mt-1 text-xs text-muted">Your teacher must approve another attempt.</p>' : ''}
                     </div>
                     ${locked
                         ? '<button type="button" disabled class="btn btn-outline btn-sm">Attempted</button>'
                         : notYet || closed
                         ? `<button type="button" disabled class="btn btn-outline btn-sm">${notYet ? 'Not open yet' : 'Closed'}</button>`
-                        : `<button type="button" data-start-paper="${this.esc(paper.id)}" class="btn btn-primary btn-sm">${retake ? 'Retake exam' : 'Start exam'}</button>`}
+                        : `<button type="button" data-start-paper="${this.esc(paper.id)}" class="btn ${paper.practice ? 'btn-outline' : 'btn-primary'} btn-sm">${paper.practice ? 'Practise' : retake ? 'Retake exam' : 'Start exam'}</button>`}
                 </div>`;
             }).join('');
             this.revealIn(studentPapersList);
@@ -1173,7 +1175,7 @@ class AppController {
         s.micProblems = 0;
         this.clearAnswerTimers();
 
-        document.getElementById('kioskPaperTitle').innerText = paper.title;
+        document.getElementById('kioskPaperTitle').innerText = paper.practice ? `${paper.title} · practice` : paper.title;
         const minutesLeft = Math.max(1, Math.ceil((s.examEndsAt - Date.now()) / 60000));
         document.getElementById('kioskQuestionCounter').innerText = `Question ${qIndex + 1} of ${paper.questions.length} · ${minutesLeft} min left`;
         const pct = (qIndex + 1) / paper.questions.length;
@@ -1556,8 +1558,8 @@ class AppController {
         document.getElementById('resultStudentName').innerText = resultRecord.studentName;
         document.getElementById('resultPaperTitle').innerText = resultRecord.testTitle;
         document.getElementById('resultScoreDisplay').innerText = `${resultRecord.score}%`;
-        document.getElementById('resultStatusBadge').innerText = resultRecord.status;
-        document.getElementById('resultStatusBadge').className = `pill ${resultRecord.status === 'Pass' ? 'pill-ok' : 'pill-bad'}`;
+        document.getElementById('resultStatusBadge').innerText = resultRecord.practice ? 'Practice: not recorded' : resultRecord.status;
+        document.getElementById('resultStatusBadge').className = `pill ${resultRecord.practice ? 'pill-accent' : resultRecord.status === 'Pass' ? 'pill-ok' : 'pill-bad'}`;
 
         document.getElementById('resultCorrectCount').innerText = resultRecord.correctCount;
         document.getElementById('resultPartialCount').innerText = resultRecord.partialCount;
@@ -1573,7 +1575,9 @@ class AppController {
         document.getElementById('resultPronunciationNote').innerText = resultRecord.pronunciationNote;
 
         if (window.voiceEngine) {
-            window.voiceEngine.speak(`Examination complete, ${resultRecord.studentName}. Your result has been uploaded to the institute dashboard.`);
+            window.voiceEngine.speak(resultRecord.practice
+                ? `Practice complete, ${resultRecord.studentName}. This score is just for you and is not recorded.`
+                : `Examination complete, ${resultRecord.studentName}. Your result has been uploaded to the institute dashboard.`);
         }
 
         await this.renderSubjectAndPapers();
@@ -1644,7 +1648,7 @@ class AppController {
         ]);
         this.renderActivity(audit);
         this.renderTeachers();
-        this.renderAnalyticsPicker(papers);
+        this.renderAnalyticsPicker(papers.filter(p => !p.practice)); // practice scores are never recorded
         window.dataStore.getResultsTotal().then(({ total, shown }) => {
             const note = document.getElementById('resultsTruncatedNotice');
             note.textContent = `Showing the newest ${shown} of ${total} results. Export (CSV) has all of them.`;
@@ -1682,7 +1686,7 @@ class AppController {
                         <td data-label="Subject" class="py-4 pr-4 text-muted">${this.esc(subjectsById[p.subjectId] || '—')}</td>
                         <td data-label="Grade" class="py-4 pr-4 text-muted">${this.esc(p.gradeLevel)}</td>
                         <td data-label="Questions" class="num py-4 pr-4 text-muted">${p.questions.length}</td>
-                        <td data-label="Status" class="py-4 pr-4"><span class="pill ${p.active ? 'pill-ok' : ''}">${p.active ? 'Active' : 'Inactive'}</span></td>
+                        <td data-label="Status" class="py-4 pr-4"><span class="pill ${p.active ? 'pill-ok' : ''}">${p.active ? 'Active' : 'Inactive'}</span>${p.practice ? ' <span class="pill pill-accent">Practice</span>' : ''}</td>
                         <td data-label="" class="py-2 text-right"><button type="button" data-delete-paper="${this.esc(p.id)}" class="btn btn-danger btn-sm">Remove</button></td>
                     </tr>
                 `).join('');
@@ -1991,9 +1995,11 @@ class AppController {
                     <div class="rule-row flex flex-wrap items-center justify-between gap-3 py-3">
                         <div class="min-w-0">
                             <p class="text-sm">${this.esc(p.paperTitle)}</p>
-                            <p class="num text-xs text-muted">${p.attempts} ${p.attempts === 1 ? 'attempt' : 'attempts'} · ${p.approved ? 'retake approved' : 'locked until approved'}</p>
+                            <p class="num text-xs text-muted">${p.practice
+                                ? `Practice paper · practised ${p.attempts} ${p.attempts === 1 ? 'time' : 'times'}`
+                                : `${p.attempts} ${p.attempts === 1 ? 'attempt' : 'attempts'} · ${p.approved ? 'retake approved' : 'locked until approved'}`}</p>
                         </div>
-                        <button type="button" data-retake="${p.approved ? 'revoke' : 'approve'}" data-paper="${this.esc(p.paperId)}" class="btn btn-outline btn-sm">${p.approved ? 'Revoke retake' : 'Approve retake'}</button>
+                        ${p.practice ? '' : `<button type="button" data-retake="${p.approved ? 'revoke' : 'approve'}" data-paper="${this.esc(p.paperId)}" class="btn btn-outline btn-sm">${p.approved ? 'Revoke retake' : 'Approve retake'}</button>`}
                     </div>`).join('') : '<p class="text-sm text-muted">No papers attempted yet.</p>'}
             </div>
             <div class="dash-card mt-4 flex flex-wrap items-center justify-between gap-3">

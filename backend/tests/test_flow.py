@@ -495,3 +495,35 @@ def test_a_follow_up_never_carries_the_answer_key(monkeypatch):
     h = student(12)
     a = client.post("/api/attempts", headers=h, json={"paperId": cell_paper()}).json()["attemptId"]
     assert grade(h, a, 0, said).json()["followUp"] is None
+
+
+def test_practice_papers_can_be_repeated_and_are_never_recorded():
+    from datetime import datetime, timedelta
+    from app.database import SessionLocal
+    from app.models import ExamAttempt
+    h = student(13)
+    pid = client.post("/api/papers", headers=ADMIN, json=dict(title="Practice cells", gradeLevel="All Grades", practice=True,
+                                                             questions=[dict(text="q0", keywords=["cell"])])).json()["id"]
+    assert client.get(f"/api/papers/{pid}", headers=h).json()["practice"] is True
+    sittings = []
+    for _ in range(2):  # no lock: a second practice needs no approval
+        a = client.post("/api/attempts", headers=h, json={"paperId": pid}).json()["attemptId"]
+        assert grade(h, a, 0).status_code == 200
+        done = client.post(f"/api/attempts/{a}/finish", headers=h).json()
+        assert done["practice"] is True and done["testTitle"] == "Practice cells"
+        sittings.append(a)
+    assert sittings[0] != sittings[1]
+    assert pid not in client.get("/api/attempts/mine", headers=h).json()["attemptedPaperIds"]
+    assert not any(r["testTitle"] == "Practice cells" for r in client.get("/api/results/mine", headers=h).json())
+    assert not any(r["testTitle"] == "Practice cells" for r in client.get("/api/results", headers=ADMIN).json())
+    assert client.get(f"/api/analytics/papers/{pid}", headers=ADMIN).json()["sittings"] == 0
+    me = next(s for s in client.get("/api/results/students", headers=ADMIN).json() if s["studentId"] == "13")
+    seen = next(p for p in client.get(f"/api/retakes/{me['userId']}", headers=ADMIN).json() if p["paperId"] == pid)
+    assert seen["practice"] is True and seen["attempts"] == 2  # teachers see that practice happened
+    # An abandoned practice sitting that ran out of time just starts fresh.
+    stale = client.post("/api/attempts", headers=h, json={"paperId": pid}).json()["attemptId"]
+    with SessionLocal() as db:
+        db.get(ExamAttempt, stale).created_at = datetime.utcnow() - timedelta(hours=2)
+        db.commit()
+    fresh = client.post("/api/attempts", headers=h, json={"paperId": pid})
+    assert fresh.status_code == 200 and fresh.json()["attemptId"] != stale

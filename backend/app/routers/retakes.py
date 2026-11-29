@@ -23,7 +23,8 @@ def student_attempts(user_id: str, db: Session = Depends(get_db), _: Principal =
     _student(db, user_id)
     papers: dict[str, PaperAttemptOut] = {}
     for a in db.query(ExamAttempt).filter(ExamAttempt.student_user_id == user_id).order_by(ExamAttempt.created_at):
-        entry = papers.setdefault(a.paper_id, PaperAttemptOut(paperId=a.paper_id, paperTitle=a.paper_title, attempts=0, approved=False))
+        entry = papers.setdefault(a.paper_id, PaperAttemptOut(paperId=a.paper_id, paperTitle=a.paper_title, attempts=0, approved=False,
+                                                              practice=bool(a.practice)))
         entry.attempts += 1
         entry.paperTitle = a.paper_title
     approved = {r.paper_id for r in db.query(RetakeApproval).filter(RetakeApproval.student_user_id == user_id)}

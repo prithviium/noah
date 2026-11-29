@@ -64,6 +64,10 @@ def _seconds_left(attempt: ExamAttempt) -> int:
     return max(0, int(_limit_seconds(attempt) - used))
 
 
+def _done(attempt: ExamAttempt) -> bool:
+    return attempt.result_id is not None or attempt.finished_at is not None
+
+
 def _expired(attempt: ExamAttempt) -> bool:
     return datetime.utcnow() > attempt.created_at + timedelta(seconds=_limit_seconds(attempt))
 
@@ -71,7 +75,8 @@ def _expired(attempt: ExamAttempt) -> bool:
 @router.get("/mine", response_model=AttemptStatusOut)
 def my_attempt_status(db: Session = Depends(get_db), student: User = Depends(require_student)):
     """Which papers this student has already sat, and which of those an admin has re-opened."""
-    attempted = {a.paper_id for a in db.query(ExamAttempt).filter(ExamAttempt.student_user_id == student.id)}
+    # Practice sittings never lock a paper.
+    attempted = {a.paper_id for a in db.query(ExamAttempt).filter(ExamAttempt.student_user_id == student.id, ExamAttempt.practice.isnot(True))}
     approved = {r.paper_id for r in db.query(RetakeApproval).filter(RetakeApproval.student_user_id == student.id)}
     return AttemptStatusOut(attemptedPaperIds=sorted(attempted), approvedPaperIds=sorted(approved))
 
@@ -100,12 +105,15 @@ def start_attempt(payload: AttemptStart, db: Session = Depends(get_db), student:
             ExamAttempt.student_user_id == student.id,
             ExamAttempt.paper_id == paper.id,
             ExamAttempt.result_id.is_(None),
+            ExamAttempt.finished_at.is_(None),
         ).order_by(ExamAttempt.created_at.desc()).first()
         if unfinished is not None and _expired(unfinished):
             # Out of time: close it (unanswered questions score zero) rather
             # than resume a sitting that can no longer accept answers.
             finish_attempt(unfinished.id, db, student)
-            raise HTTPException(status.HTTP_410_GONE, TIME_UP)
+            if not paper.practice:
+                raise HTTPException(status.HTTP_410_GONE, TIME_UP)
+            unfinished = None  # practice: just start a fresh sitting
         if unfinished is not None:
             return AttemptOut(attemptId=unfinished.id, questionCount=unfinished.question_count,
                               questions=student_questions(paper), secondsLeft=_seconds_left(unfinished))
@@ -119,7 +127,7 @@ def start_attempt(payload: AttemptStart, db: Session = Depends(get_db), student:
 
         # One sitting per paper. A second one needs an admin's approval, which is
         # used up by starting it.
-        already = db.query(ExamAttempt).filter(
+        already = None if paper.practice else db.query(ExamAttempt).filter(
             ExamAttempt.student_user_id == student.id, ExamAttempt.paper_id == paper.id
         ).first()
         if already is not None:
@@ -140,6 +148,7 @@ def start_attempt(payload: AttemptStart, db: Session = Depends(get_db), student:
             subject_id=paper.subject_id,
             question_count=len(paper.questions),
             time_limit_seconds=paper.time_limit_minutes * 60 if paper.time_limit_minutes else None,
+            practice=bool(paper.practice),
         )
         db.add(attempt)
         db.commit()
@@ -157,7 +166,7 @@ def grade_question(
     student: User = Depends(require_student),
 ):
     attempt = _own_attempt(db, attempt_id, student)
-    if attempt.result_id:
+    if _done(attempt):
         raise HTTPException(status.HTTP_409_CONFLICT, "This attempt is already finished")
     if _expired(attempt):
         # 410, not 409: the page reads 409 as "already answered" and moves on.
@@ -255,7 +264,7 @@ def answer_follow_up(
     """The student's reply to the one follow-up NOAH offered for a question.
     The first answer and the reply are graded together; the grade only rises."""
     attempt = _own_attempt(db, attempt_id, student)
-    if attempt.result_id:
+    if _done(attempt):
         raise HTTPException(status.HTTP_409_CONFLICT, "This attempt is already finished")
     if _expired(attempt):
         raise HTTPException(status.HTTP_410_GONE, TIME_UP)
@@ -353,6 +362,13 @@ def finish_attempt(attempt_id: str, db: Session = Depends(get_db), student: User
         pronunciation_note=note,
         **summarize(answers),
     )
+    if attempt.practice:
+        # Shown to the student, never stored: no Result row, so practice stays
+        # out of results, exports, analytics and the paper lock.
+        attempt.finished_at = attempt.finished_at or datetime.utcnow()
+        db.commit()
+        result.id, result.created_at = attempt.id, attempt.finished_at
+        return to_out(result).model_copy(update={"practice": True})
     db.add(result)
     db.flush()
     attempt.result_id = result.id
@@ -365,7 +381,7 @@ def finish_attempt(attempt_id: str, db: Session = Depends(get_db), student: User
 def log_event(attempt_id: str, payload: AttemptEventIn, db: Session = Depends(get_db), student: User = Depends(require_student)):
     """The exam page reports something a teacher may want to know about."""
     attempt = _own_attempt(db, attempt_id, student)
-    if attempt.result_id:
+    if _done(attempt):
         return
     logged = db.query(func.count(AttemptEvent.id)).filter(AttemptEvent.attempt_id == attempt.id).scalar()
     if logged >= MAX_EVENTS_PER_ATTEMPT:

@@ -128,6 +128,7 @@ class PaperCreate(BaseModel):
     active: bool = True
     durationMinutes: int = Field(default=10, ge=1, le=600)
     timeLimitMinutes: int | None = Field(default=None, ge=1, le=600)
+    practice: bool = False
     opensAt: datetime | None = None
     closesAt: datetime | None = None
     questions: list[QuestionIn] = Field(max_length=200)
@@ -155,6 +156,7 @@ class PaperOut(BaseModel):
     active: bool
     durationMinutes: int
     timeLimitMinutes: int | None = None
+    practice: bool = False
     opensAt: str | None = None  # ISO 8601 UTC
     closesAt: str | None = None
     questions: list[dict]
@@ -189,6 +191,7 @@ class ResultOut(BaseModel):
     strugglingTopics: list[str]
     pronunciationNote: str | None = None
     status: str
+    practice: bool = False  # a practice sitting: shown to the student, never stored as a result
     # Some answers were graded by the keyword matcher because Gemini failed.
     fallbackGraded: bool = False
     # How many things the exam page flagged during the sitting (teachers only).
@@ -235,6 +238,7 @@ class PaperAttemptOut(BaseModel):
     paperTitle: str
     attempts: int
     approved: bool
+    practice: bool = False  # practice sittings: counted, never locked
 
 
 class AnswerReviewOut(BaseModel):
