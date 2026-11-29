@@ -2139,10 +2139,11 @@ class AppController {
         }
         const className = this.adminClass;
         let attempts = [];
+        let loadError = false;
         try {
             attempts = student.userId ? await window.dataStore.getStudentAttempts(student.userId) : [];
         } catch (err) {
-            attempts = [];
+            loadError = true;
         }
         tools.innerHTML = `
             <div class="dash-card mt-4">
@@ -2156,7 +2157,9 @@ class AppController {
                                 : `${p.attempts} ${p.attempts === 1 ? 'attempt' : 'attempts'} · ${p.approved ? 'retake approved' : 'locked until approved'}`}</p>
                         </div>
                         ${p.practice ? '' : `<button type="button" data-retake="${p.approved ? 'revoke' : 'approve'}" data-paper="${this.esc(p.paperId)}" class="btn btn-outline btn-sm">${p.approved ? 'Revoke retake' : 'Approve retake'}</button>`}
-                    </div>`).join('') : '<p class="text-sm text-muted">No papers attempted yet.</p>'}
+                    </div>`).join('') : loadError
+                    ? '<p class="text-sm text-muted">We could not load this student\'s attempts just now. Please close and reopen this student to try again.</p>'
+                    : '<p class="text-sm text-muted">No papers attempted yet.</p>'}
             </div>
             <div class="dash-card mt-4 flex flex-wrap items-center justify-between gap-3">
                 <div>
