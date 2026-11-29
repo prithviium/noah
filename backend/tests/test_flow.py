@@ -536,11 +536,11 @@ HINDI_Q = dict(text="पौधे भोजन कैसे बनाते ह�
 
 def test_hindi_answers_are_graded_in_hindi():
     right = evaluate_answer(HINDI_Q, "पौधे सूर्य के प्रकाश, पानी और हवा से पत्तियाँ में भोजन बनाते हैं क्योंकि उनमें हरा रंग होता है।")
-    assert right["status"] == "correct" and right["feedback"].startswith("बहुत अच्छा")
+    assert right["status"] == "correct" and right["feedback"].startswith("शाबाश")
     assert evaluate_answer(HINDI_Q, "प्रकाश पानी पत्तियाँ भोजन सूर्य हवा जड़ तना फूल")["status"] != "correct"  # a word list
     assert evaluate_answer(HINDI_Q, "पौधों को पानी चाहिए और वे बढ़ते हैं")["matchedKeywords"] == ["पानी"]  # ends in a vowel sign
     assert evaluate_answer(HINDI_Q, "यह किताब प्रकाशित हो चुकी है और पढ़ने में अच्छी है")["matchedKeywords"] == []  # not inside प्रकाशित
-    assert evaluate_answer(HINDI_Q, "")["feedback"].startswith("कोई उत्तर नहीं")
+    assert evaluate_answer(HINDI_Q, "")["feedback"].startswith("मुझे इस प्रश्न का कोई उत्तर")
 
 
 def test_hindi_follow_ups_and_paper_language(monkeypatch):
@@ -559,4 +559,4 @@ def test_hindi_follow_ups_and_paper_language(monkeypatch):
     assert client.post("/api/papers", headers=ADMIN, json=dict(title="F", gradeLevel="All Grades", language="fr", questions=[HINDI_Q])).status_code == 422
     h = student(14)
     a = client.post("/api/attempts", headers=h, json={"paperId": ok.json()["id"]}).json()["attemptId"]
-    assert grade(h, a, 0, "पौधों को पानी चाहिए और वे बढ़ते हैं").json()["feedback"].startswith("आंशिक रूप से सही")
+    assert grade(h, a, 0, "पौधों को पानी चाहिए और वे बढ़ते हैं").json()["feedback"].startswith("अच्छी शुरुआत")

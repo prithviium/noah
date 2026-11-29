@@ -71,8 +71,10 @@ Judge understanding and correctness, not exact wording: accept paraphrasing and 
 if the core concept is explained accurately and completely. "partially_correct" if some but not all key
 ideas are present. "incorrect" if the answer is wrong, off-topic, or too vague/incomplete.
 
-Respond in NOAH's voice: terse, formal, exam-officer tone (e.g. "Affirmative. Precise and complete
-response." or "Incorrect response."). The feedback is shown to the student, so never reveal the reference
+The feedback is read aloud to a school student in the middle of an exam. Write it like a kind, encouraging
+teacher: one or two short sentences in plain words a 10-year-old understands, praise what they got right,
+no jargon, no "Affirmative" or "Incorrect response" (e.g. "Well done! That's right, and clearly explained."
+or "Good start, but the answer needed a little more."). It is shown to the student, so never reveal the reference
 answers or name concepts the student failed to mention.
 
 score must be an integer from 0 to {points} ({points} for correct, roughly half for partially_correct,
@@ -141,31 +143,33 @@ reference answers or rubric keywords that the student has not already said. Othe
         return None
 
 
-GENERIC_FOLLOW_UP = "You're partly there. Can you explain that in more detail, and say why?"
+GENERIC_FOLLOW_UP = "You're on the right track. Can you tell me a bit more, and say why?"
 
-# Everything the keyword grader and the follow-up flow say, read aloud in the paper's language.
+# Everything the keyword grader and the follow-up flow say, read aloud in the
+# paper's language. Spoken to a child mid-exam: warm, short, plain words, and
+# never a hint at what was missing (that would be the answer key).
 SAY = {
     "en": {
-        "empty": "No response received. Question marked as incorrect.",
-        "short": "Incomplete response. Simply stating a term is insufficient. You must provide a full spoken explanation.",
-        "correct": "Affirmative. Precise and complete response. You correctly defined the concept including {terms}.",
-        "correct_no_terms": "Affirmative. Precise and complete response.",
-        "partial": "Partially correct. You identified key terms like {terms}, but your explanation lacked full detail.",
-        "partial_no_terms": "Partially correct. Your explanation lacked full detail.",
-        "incorrect": "Incorrect response. Essential explanatory details and key parameters were missing.",
+        "empty": "I didn't hear an answer to that one, so there are no marks for it this time.",
+        "short": "That's only a word or two. Explain it in a full sentence next time to earn the marks.",
+        "correct": "Well done! That's right, and you explained {terms} clearly.",
+        "correct_no_terms": "Well done! That's right, and nicely explained.",
+        "partial": "Good start. You mentioned {terms}, but the answer needed a little more.",
+        "partial_no_terms": "Good start, but the answer needed a little more.",
+        "incorrect": "Not quite this time. Let's keep going.",
         "follow_up": GENERIC_FOLLOW_UP,
-        "stands": "Thank you. Your first answer's grade stands.",
+        "stands": "Thanks for adding that. Your first answer's mark stays the same.",
     },
     "hi": {
-        "empty": "कोई उत्तर नहीं मिला। इस प्रश्न को गलत माना गया है।",
-        "short": "उत्तर अधूरा है। केवल एक शब्द बताना काफ़ी नहीं है। कृपया पूरी व्याख्या बोलकर दीजिए।",
-        "correct": "बहुत अच्छा। उत्तर सटीक और पूरा है। आपने {terms} सही बताया।",
-        "correct_no_terms": "बहुत अच्छा। उत्तर सटीक और पूरा है।",
-        "partial": "आंशिक रूप से सही। आपने {terms} जैसे मुख्य शब्द बताए, पर व्याख्या पूरी नहीं थी।",
-        "partial_no_terms": "आंशिक रूप से सही। व्याख्या पूरी नहीं थी।",
-        "incorrect": "उत्तर गलत है। ज़रूरी व्याख्या और मुख्य बातें छूट गईं।",
-        "follow_up": "आप सही दिशा में हैं। क्या आप इसे थोड़ा और विस्तार से समझा सकते हैं, और बता सकते हैं कि ऐसा क्यों होता है?",
-        "stands": "धन्यवाद। आपके पहले उत्तर का अंक वही रहेगा।",
+        "empty": "मुझे इस प्रश्न का कोई उत्तर सुनाई नहीं दिया, इसलिए इस बार इसके अंक नहीं मिलेंगे।",
+        "short": "यह केवल एक-दो शब्द हैं। अगली बार पूरे वाक्य में समझाइए, तब पूरे अंक मिलेंगे।",
+        "correct": "शाबाश! बिल्कुल सही। आपने {terms} अच्छे से समझाया।",
+        "correct_no_terms": "शाबाश! बिल्कुल सही, और अच्छे से समझाया।",
+        "partial": "अच्छी शुरुआत। आपने {terms} बताया, पर उत्तर में थोड़ा और चाहिए था।",
+        "partial_no_terms": "अच्छी शुरुआत, पर उत्तर में थोड़ा और चाहिए था।",
+        "incorrect": "इस बार उत्तर सही नहीं हुआ। चलिए आगे बढ़ते हैं।",
+        "follow_up": "आप सही दिशा में हैं। क्या आप थोड़ा और बता सकते हैं, और समझा सकते हैं कि ऐसा क्यों होता है?",
+        "stands": "बताने के लिए धन्यवाद। आपके पहले उत्तर के अंक वही रहेंगे।",
     },
 }
 

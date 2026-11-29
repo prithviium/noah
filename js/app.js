@@ -811,7 +811,7 @@ class AppController {
                     widgetWindow.classList.remove('hidden');
                     toggleBtn.setAttribute('aria-expanded', 'true');
                     if (window.voiceEngine) {
-                        window.voiceEngine.speak("Greetings. I am NOAH. Select your paper to begin your examination.");
+                        window.voiceEngine.speak("Hi, I'm NOAH. Pick a paper whenever you're ready, and I'll ask you the questions.");
                     }
                     await this.motionAnimate(widgetWindow, { opacity: [0, 1], scale: [0.95, 1] }, { type: 'spring', bounce: 0.2, visualDuration: 0.3 }).finished;
                     if (closeBtn) closeBtn.focus();
@@ -1324,7 +1324,7 @@ class AppController {
         // SpeechRecognition (Safari, Firefox) so the student knows to type.
         if (qIndex === 0 && !voice.recognition) {
             voice.speak(
-                "Notice. Voice input is not supported in this browser. Please type each answer in the box provided.",
+                "This browser can't hear you, so please type each answer in the box below.",
                 askQuestion
             );
         } else {
@@ -1458,13 +1458,13 @@ class AppController {
                 } else if (err.status === 429) {
                     // Rate limited: wait out the limit instead of re-asking straight away.
                     const wait = Math.min(Math.max(err.retryAfter || 10, 3), 60);
-                    transcriptBox.innerText = `[Notice] ${err.message} NOAH will ask this question again shortly.`;
+                    transcriptBox.innerText = `${err.message} I'll ask this question again in a moment.`;
                     setTimeout(() => {
                         if (s.active && token === s.token) this.deliverKioskQuestion();
                     }, wait * 1000);
                 } else {
-                    const msg = 'NOAH could not reach the grading service. Please answer this question again.';
-                    transcriptBox.innerText = `[Notice] ${msg}`;
+                    const msg = "Sorry, I couldn't mark that one just now. Please answer this question again.";
+                    transcriptBox.innerText = msg;
                     const askAgain = () => setTimeout(() => this.deliverKioskQuestion(), 800);
                     if (window.voiceEngine) window.voiceEngine.speak(msg, askAgain); else askAgain();
                 }
@@ -1704,8 +1704,8 @@ class AppController {
 
         if (window.voiceEngine) {
             window.voiceEngine.speak(resultRecord.practice
-                ? `Practice complete, ${resultRecord.studentName}. This score is just for you and is not recorded.`
-                : `Examination complete, ${resultRecord.studentName}. Your result has been uploaded to the institute dashboard.`);
+                ? `That's the end of your practice, ${resultRecord.studentName}. This score is just for you, so it isn't saved.`
+                : `That's the end of the exam, ${resultRecord.studentName}. Well done for finishing. Your teacher can now see your result.`);
         }
 
         await this.renderSubjectAndPapers();
