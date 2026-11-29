@@ -20,6 +20,112 @@ class VoiceEngine {
 
         this.initVoices();
         this.initRecognition();
+        if (VoiceEngine.kokoroWanted()) this.loadKokoro();
+    }
+
+    // --- Kokoro (opt-in trial) --------------------------------------------
+    // A natural neural voice generated in the browser. Turn it on with
+    // ?voice=kokoro (remembered on this device; ?voice=browser turns it off).
+    // Until the model is loaded, or if a sentence is slow to generate, NOAH
+    // falls back to the browser voice so a question is never held up.
+    static kokoroWanted() {
+        try {
+            const asked = new URLSearchParams(location.search).get('voice');
+            if (asked) localStorage.setItem('noahVoice', asked);
+            return localStorage.getItem('noahVoice') === 'kokoro';
+        } catch (e) {
+            return false;
+        }
+    }
+
+    loadKokoro() {
+        try {
+            this._kokoro = new Worker('js/kokoro_worker.js', { type: 'module' });
+        } catch (e) {
+            return;
+        }
+        this._clips = new Map(); // text -> {id, audio, rate, waiters}
+        this._clipSeq = 0;
+        this._cur = null;
+        const t0 = performance.now();
+        this._kokoro.onmessage = ({ data }) => {
+            if (data.type === 'ready') {
+                console.info(`Kokoro voice ready in ${Math.round(performance.now() - t0)} ms`);
+                return;
+            }
+            const clip = [...this._clips.values()].find(c => c.id === data.id);
+            if (data.type === 'error') console.warn('Kokoro voice:', data.message);
+            if (!clip) return;
+            if (data.type === 'audio') Object.assign(clip, { audio: data.audio, rate: data.rate });
+            else this._clips.delete(clip.text); // failed: that line uses the browser voice
+            clip.waiters.splice(0).forEach(fn => fn());
+        };
+        this._kokoro.postMessage({ type: 'load' });
+        // Browsers only allow audio to start after a user gesture: unlock it on the first one.
+        const unlock = () => this._audio();
+        document.addEventListener('pointerdown', unlock, { capture: true });
+        document.addEventListener('keydown', unlock, { capture: true });
+    }
+
+    // Generating is slower than speaking, so lines are made ahead of time: the
+    // exam passes every question as soon as the sitting starts. Lines never
+    // prepared (feedback, notices) use the browser voice.
+    prepare(texts) {
+        if (!this._kokoro) return;
+        for (const text of texts) {
+            if (!text || this._clips.has(text)) continue;
+            const clip = { id: ++this._clipSeq, text, audio: null, rate: 0, waiters: [] };
+            this._clips.set(text, clip);
+            this._kokoro.postMessage({ type: 'speak', id: clip.id, text });
+        }
+    }
+
+    forgetPrepared() {
+        if (!this._kokoro) return;
+        this._clips.clear();
+        this._kokoro.postMessage({ type: 'cancel' });
+    }
+
+    _audio() {
+        this._audioCtx = this._audioCtx || new AudioContext();
+        if (this._audioCtx.state === 'suspended') this._audioCtx.resume();
+        return this._audioCtx;
+    }
+
+    // Plays a prepared line. A line still being made is waited for (up to 8 s,
+    // which covers the first question of a sitting) before falling back.
+    _kokoroSpeak(clip, onEnd, onStart) {
+        const cur = { onEnd, source: null };
+        this._cur = cur;
+        const play = () => {
+            if (this._cur !== cur) return; // stopped while waiting
+            clearTimeout(cur.timer);
+            if (!clip.audio) {
+                this._cur = null;
+                this._browserSpeak(clip.text, onEnd, onStart);
+                return;
+            }
+            const ctx = this._audio();
+            const buffer = ctx.createBuffer(1, clip.audio.length, clip.rate);
+            buffer.copyToChannel(clip.audio, 0);
+            cur.source = ctx.createBufferSource();
+            cur.source.buffer = buffer;
+            cur.source.connect(ctx.destination);
+            cur.source.onended = () => {
+                if (this._cur !== cur) return;
+                this._cur = null;
+                this.isSpeaking = false;
+                if (window.audioVisualizer) window.audioVisualizer.setMode('idle');
+                if (onEnd) onEnd();
+            };
+            cur.source.start();
+            this.isSpeaking = true;
+            if (window.audioVisualizer) window.audioVisualizer.setMode('speaking');
+            if (onStart) onStart();
+        };
+        if (clip.audio) return play();
+        clip.waiters.push(play);
+        cur.timer = setTimeout(() => { clip.waiters = clip.waiters.filter(fn => fn !== play); play(); }, 8000);
     }
 
     initVoices() {
@@ -53,6 +159,16 @@ class VoiceEngine {
     }
 
     speak(text, onEndCallback, onStartCallback) {
+        this.stopSpeaking();
+        const clip = this._clips && this._clips.get(text);
+        if (clip && this._audioCtx) {
+            this._kokoroSpeak(clip, onEndCallback, onStartCallback);
+            return;
+        }
+        this._browserSpeak(text, onEndCallback, onStartCallback);
+    }
+
+    _browserSpeak(text, onEndCallback, onStartCallback) {
         if (!this.synth) {
             if (onEndCallback) onEndCallback();
             return;
@@ -91,6 +207,16 @@ class VoiceEngine {
     }
 
     stopSpeaking() {
+        if (this._cur) {
+            const cur = this._cur;
+            this._cur = null;
+            clearTimeout(cur.timer);
+            if (cur.source) cur.source.stop();
+            this.isSpeaking = false;
+            if (window.audioVisualizer) window.audioVisualizer.setMode('idle');
+            // The browser voice reports a cancelled utterance as ended (asynchronously); match it.
+            if (cur.onEnd) setTimeout(cur.onEnd, 0);
+        }
         if (this.synth && this.synth.speaking) {
             this.synth.cancel();
             this.isSpeaking = false;

@@ -1091,6 +1091,8 @@ class AppController {
             attempt = await window.dataStore.startAttempt(paperId);
             // Question text only arrives once the sitting has started.
             paper = { ...paper, questions: attempt.questions };
+            // A neural voice (if switched on) is slower to make than to play: start on every question now.
+            if (window.voiceEngine) window.voiceEngine.prepare(paper.questions.map(q => q.text));
         } catch (err) {
             this.leaveExamFullscreen();
             alert(err.message || 'Could not start this exam. Please try again.');
@@ -1457,6 +1459,7 @@ class AppController {
         this.clearAnswerTimers();
 
         document.getElementById('noahFullScreenKiosk').classList.add('hidden');
+        if (window.voiceEngine) window.voiceEngine.forgetPrepared();
         this.hideKioskDialog();
         this.showFullscreenGate(false);
         if (window.voiceEngine) {
