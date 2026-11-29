@@ -157,11 +157,16 @@ class DocumentParser {
         // Hindi papers: प्रश्न (question), उत्तर / हल (answer), उत्तर कुंजी / उत्तरमाला (answer key).
         const qRegex = /^(?:(?:Q|प्रश्न)\s*(\d+)[:.)।]?|Question\s*(\d+)[:.)]?|(\d+)[.)])\s*(.*)/i;
         const answerMarkRegex = /^(?:correct\s+)?(?:answer|ans|solution|sol|key|उत्तर|हल)\s*[:.\-]\s*(.*)/i;
-        const keyHeadingRegex = /^(?:answer\s*key|answers|solutions?|marking\s*scheme|model\s*answers?|उत्तर\s*कुंजी|उत्तरमाला|उत्तर)\s*:?\s*$/i;
+        // A few words may come first: "Examiner's answer key", "Teacher's answers",
+        // "Answer key (for teachers)". The heading is a short line of its own, never numbered.
+        const keyHeadingRegex = /^(?:[^\d\s][^:]{0,40}?\s)?(?:answer\s*key|answers|solutions?|marking\s*scheme|model\s*answers?|उत्तर\s*कुंजी|उत्तरमाला|उत्तर)\s*(?:\([^)]{0,30}\))?\s*:?\s*$/i;
 
         // Worksheets open with a title block (class, subject, marks). Once there
         // are numbered questions, everything above the first one is not a question.
         const firstQ = lines.findIndex(l => qRegex.test(l.trim()));
+        // The paper's own heading makes a better title than its file name.
+        const heading = lines.slice(0, Math.max(firstQ, 0)).map(l => l.trim())
+            .find(l => l.length >= 4 && l.length <= 90 && !l.startsWith('---') && !/^(?:questions?|प्रश्न)\s*:?$/i.test(l));
         if (firstQ > 0) lines = lines.slice(firstQ);
 
         const entries = [];
@@ -178,6 +183,12 @@ class DocumentParser {
             // last answer is not glued onto it. A new question or an
             // "Answer:" line picks collecting up again.
             if (!trimmed) { ended = true; return; }
+
+            // "Section B" / "Part 2" divide a paper; they are never part of a question.
+            if (/^(?:section|part|खंड|भाग)\s+[\w\d]{1,3}\b.{0,30}$/i.test(trimmed) && !qRegex.test(trimmed)) {
+                ended = true;
+                return;
+            }
 
             if (keyHeadingRegex.test(trimmed)) {
                 inKey = true;
@@ -232,6 +243,22 @@ class DocumentParser {
             }
         });
 
+        // An answer key with a heading this parser doesn't know (or none at all)
+        // shows up as the numbering starting again at 1 with no question marks:
+        // that second run is the key, not more questions. Two real sections
+        // numbered from 1 each have questions, so they are left alone.
+        if (keyed.size === 0) {
+            const restart = entries.findIndex((e, i) => i > 0 && e.num === 1 && entries[i - 1].num >= 1);
+            if (restart > 0) {
+                const key = entries.slice(restart);
+                const isKey = key.length === restart && key.every((e, i) => e.num === entries[i].num && !e.question.includes('?'));
+                if (isKey) {
+                    key.forEach(e => keyed.set(e.num, { num: e.num, solution: `${e.question} ${e.solution}` }));
+                    entries.length = restart;
+                }
+            }
+        }
+
         const rawQuestions = entries.map(entry => {
             const keyedEntry = keyed.get(entry.num);
             const solution = (entry.solution || (keyedEntry && keyedEntry.solution) || '').replace(/\s+/g, ' ').trim();
@@ -264,7 +291,7 @@ class DocumentParser {
         }
 
         return {
-            title: fileName.replace(/\.[^/.]+$/, "").replace(/[-_]/g, ' ') + " Oral Exam",
+            title: heading || fileName.replace(/\.[^/.]+$/, "").replace(/[-_]/g, ' ') + " Oral Exam",
             questions: structuredQuestions
         };
     }
@@ -281,10 +308,14 @@ class DocumentParser {
         const stopWords = new Set(language === 'hi'
             ? ['है', 'हैं', 'था', 'थे', 'थी', 'होता', 'होती', 'होते', 'का', 'की', 'के', 'को', 'से', 'में', 'पर', 'और', 'या', 'यह', 'वह', 'इस', 'उस',
                'जो', 'कि', 'तो', 'भी', 'एक', 'ने', 'लिए', 'क्या', 'कैसे', 'क्यों', 'कौन', 'बताइए', 'समझाइए', 'लिखिए', 'कीजिए', 'अपनी', 'अपने', 'करते', 'करता', 'करती']
-            : ['what', 'is', 'the', 'a', 'an', 'and', 'or', 'of', 'in', 'to', 'for', 'with', 'on', 'at', 'by', 'from', 'explain', 'describe', 'state', 'how', 'does', 'why']);
-        const words = text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, '').split(/\s+/);
-        // Hindi words are shorter in code units (पानी is 4), so the floor is lower.
-        const filtered = words.filter(w => w.length > (language === 'hi' ? 2 : 3) && !stopWords.has(w));
+            : ['what', 'is', 'the', 'a', 'an', 'and', 'or', 'of', 'in', 'to', 'for', 'with', 'on', 'at', 'by', 'from', 'explain', 'describe', 'state', 'how', 'does', 'why',
+               'are', 'was', 'were', 'be', 'it', 'its', 'into', 'onto', 'when', 'then', 'than', 'that', 'this', 'these', 'those', 'which', 'who', 'there', 'their', 'they',
+               'also', 'only', 'very', 'more', 'most', 'some', 'such', 'each', 'has', 'have', 'had', 'can', 'will', 'may', 'must', 'not', 'but', 'so', 'as', 'eg', 'ie', 'etc',
+               'any', 'one', 'two', 'three', 'all', 'answer', 'name', 'give', 'example', 'through', 'turns', 'passes', 'called', 'our', 'we', 'you', 'your', 'them']);
+        // Marking notes such as "(any two)" are instructions for the examiner, not words to say.
+        const words = text.toLowerCase().replace(/\((?:any|e\.?g|eg|accept|or)[^)]*\)/g, ' ').replace(/[^\p{L}\p{M}\p{N}\s]/gu, '').split(/\s+/);
+        // Short subject words count (sun, gas, cow); Hindi ones are short in code units too.
+        const filtered = words.filter(w => w.length > 2 && !stopWords.has(w));
         return Array.from(new Set(filtered)).slice(0, 8);
     }
 

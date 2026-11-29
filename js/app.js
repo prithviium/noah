@@ -585,6 +585,28 @@ class AppController {
         const dropZone = document.getElementById('pdfPhotoDropZone');
         const fileInput = document.getElementById('pdfPhotoFileInput');
         const publishParsedPaperBtn = document.getElementById('publishParsedPaperBtn');
+        const questionList = document.getElementById('extractedQuestionsList');
+        document.getElementById('addParsedQuestionBtn').addEventListener('click', () => {
+            questionList.insertAdjacentHTML('beforeend', this.questionEditorHtml());
+            this.renumberQuestionEditors();
+            questionList.lastElementChild.querySelector('[data-field="text"]').focus();
+        });
+        questionList.addEventListener('click', (e) => {
+            const block = e.target.closest('[data-q]');
+            if (!block) return;
+            if (e.target.closest('[data-remove-q]')) {
+                const next = block.nextElementSibling || block.previousElementSibling;
+                block.remove();
+                this.renumberQuestionEditors();
+                // Keep the keyboard in the list rather than dropping it to the page top.
+                (next ? next.querySelector('[data-remove-q]') : document.getElementById('addParsedQuestionBtn')).focus();
+            } else if (e.target.closest('[data-suggest-keywords]')) {
+                const answer = block.querySelector('[data-field="solution"]').value;
+                const field = block.querySelector('[data-field="keywords"]');
+                field.value = window.documentParser.generateKeywords(answer, this.pendingParsedPaper?.language || 'en').join(', ');
+                field.focus();
+            }
+        });
 
         if (!dropZone || !fileInput) return;
 
@@ -616,6 +638,8 @@ class AppController {
         if (publishParsedPaperBtn) {
             publishParsedPaperBtn.addEventListener('click', async () => {
                 if (!this.pendingParsedPaper) return;
+                const questions = this.readQuestionEditors();
+                if (!questions) return;
 
                 const customTitle = document.getElementById('parsedPaperTitleInput').value.trim();
                 const customGrade = document.getElementById('parsedPaperGradeSelect').value;
@@ -635,7 +659,7 @@ class AppController {
                     language: this.pendingParsedPaper.language || 'en',
                     opensAt: utc('parsedPaperOpensAt'),
                     closesAt: utc('parsedPaperClosesAt'),
-                    questions: this.pendingParsedPaper.questions
+                    questions
                 };
 
                 try {
@@ -657,6 +681,81 @@ class AppController {
         }
     }
 
+    // One extracted question as a form the teacher can correct before publishing.
+    questionEditorHtml(q = {}) {
+        const id = `pq${this.questionEditorSeq = (this.questionEditorSeq || 0) + 1}`;
+        const lang = this.pendingParsedPaper?.language === 'hi' ? ' lang="hi"' : '';
+        return `
+            <div class="rule-row grid gap-3 py-5" data-q data-points="${this.esc(q.points || 10)}">
+                <div class="flex items-center justify-between gap-3">
+                    <span class="eyebrow" data-q-num>Question</span>
+                    <button type="button" data-remove-q class="btn btn-outline btn-sm">Remove</button>
+                </div>
+                <div>
+                    <label for="${id}-text" class="field-label">Question NOAH asks</label>
+                    <textarea id="${id}-text" data-field="text" rows="2" maxlength="4000" class="field field-rect resize-y"${lang}>${this.esc(q.text || '')}</textarea>
+                </div>
+                <div>
+                    <label for="${id}-solution" class="field-label">Expected answer <span class="font-normal">(students never see it)</span></label>
+                    <textarea id="${id}-solution" data-field="solution" rows="2" maxlength="4000" class="field field-rect resize-y"${lang}>${this.esc(q.solution || '')}</textarea>
+                </div>
+                <div class="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,12rem)]">
+                    <div>
+                        <div class="flex items-baseline justify-between gap-3">
+                            <label for="${id}-keywords" class="field-label">Keywords a good answer says <span class="font-normal">(comma separated)</span></label>
+                            <button type="button" data-suggest-keywords class="link mb-1.5 shrink-0 text-xs underline underline-offset-2">Take from the answer</button>
+                        </div>
+                        <input id="${id}-keywords" data-field="keywords" type="text" class="field field-rect" value="${this.esc((q.keywords || []).join(', '))}"${lang}>
+                    </div>
+                    <div>
+                        <label for="${id}-topic" class="field-label">Topic</label>
+                        <input id="${id}-topic" data-field="topicTag" type="text" maxlength="100" class="field field-rect" value="${this.esc(q.topicTag || '')}">
+                    </div>
+                </div>
+                <p data-q-error class="hidden text-xs text-bad" role="alert"></p>
+            </div>`;
+    }
+
+    renumberQuestionEditors() {
+        const blocks = [...document.querySelectorAll('#extractedQuestionsList [data-q]')];
+        blocks.forEach((b, i) => {
+            b.querySelector('[data-q-num]').textContent = `Question ${i + 1}`;
+            b.querySelector('[data-remove-q]').setAttribute('aria-label', `Remove question ${i + 1}`);
+        });
+    }
+
+    // Reads the edited questions back; marks and focuses the first problem, or returns the list.
+    readQuestionEditors() {
+        const errorBox = document.getElementById('publishParsedPaperError');
+        const blocks = [...document.querySelectorAll('#extractedQuestionsList [data-q]')];
+        let firstBad = null;
+        const questions = blocks.map(b => {
+            const get = f => b.querySelector(`[data-field="${f}"]`).value.trim();
+            const text = get('text');
+            const solution = get('solution');
+            const keywords = get('keywords').split(',').map(k => k.trim()).filter(Boolean).slice(0, 50);
+            const problem = text.length < 3 ? 'Write the question NOAH should ask.'
+                : !solution && !keywords.length ? 'Add the expected answer or some keywords, so NOAH can mark this question.' : '';
+            const err = b.querySelector('[data-q-error]');
+            err.textContent = problem;
+            err.classList.toggle('hidden', !problem);
+            if (problem && !firstBad) firstBad = b.querySelector(text.length < 3 ? '[data-field="text"]' : '[data-field="solution"]');
+            return {
+                text,
+                points: Number(b.dataset.points) || 10,
+                keywords,
+                // The grader compares against the answer's words, so it is stored plain.
+                acceptedAnswers: solution ? [solution.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim()] : [],
+                topicTag: get('topicTag') || 'General Studies',
+            };
+        });
+        const problem = !blocks.length ? 'Add at least one question.' : firstBad ? 'Some questions need fixing: see the notes in red.' : '';
+        errorBox.textContent = problem;
+        errorBox.classList.toggle('hidden', !problem);
+        if (firstBad) firstBad.focus();
+        return problem ? null : questions;
+    }
+
     async handleFileSelected(file) {
         const statusBox = document.getElementById('fileParsingStatus');
         statusBox.classList.remove('hidden');
@@ -676,17 +775,9 @@ class AppController {
             document.getElementById('parsedPaperTitleInput').value = parsedData.title;
             
             const qList = document.getElementById('extractedQuestionsList');
-            qList.innerHTML = parsedData.questions.map((q, idx) => `
-                <div class="rule-row space-y-2 py-4">
-                    <div class="flex items-center justify-between gap-3">
-                        <span class="eyebrow">Question ${idx + 1}</span>
-                        <span class="pill">${this.esc(q.topicTag)}</span>
-                    </div>
-                    <p class="text-sm">${this.esc(q.text)}</p>
-                    <p class="text-xs text-muted">${q.solution ? `Solution: <span class="text-ink-soft">${this.esc(q.solution)}</span>` : 'No solution found: students are judged on keywords from the question.'}</p>
-                    <p class="text-xs text-muted">Keywords: <span class="text-ink-soft">${this.esc(q.keywords.join(', '))}</span></p>
-                </div>
-            `).join('');
+            qList.innerHTML = parsedData.questions.map(q => this.questionEditorHtml(q)).join('');
+            this.renumberQuestionEditors();
+            document.getElementById('publishParsedPaperError').classList.add('hidden');
 
         } catch (err) {
             console.error('File parse error:', err);
