@@ -24,18 +24,20 @@ class VoiceEngine {
         if (VoiceEngine.kokoroWanted()) this.loadKokoro();
     }
 
-    // --- Kokoro (opt-in trial) --------------------------------------------
-    // A natural neural voice generated in the browser. Turn it on with
-    // ?voice=kokoro (remembered on this device; ?voice=browser turns it off).
-    // Until the model is loaded, or if a sentence is slow to generate, NOAH
-    // falls back to the browser voice so a question is never held up.
+    // --- Kokoro (the default voice) ----------------------------------------
+    // A natural neural voice generated in the browser, free and on every device
+    // by default. ?voice=browser switches a device to the browser's own voice
+    // (remembered; ?voice=kokoro switches back). A device in data-saver mode
+    // never downloads the ~90 MB model. Until the model is loaded, or if a line
+    // is slow to generate, NOAH uses the browser voice so nothing is held up.
     static kokoroWanted() {
         try {
             const asked = new URLSearchParams(location.search).get('voice');
             if (asked) localStorage.setItem('noahVoice', asked);
-            return localStorage.getItem('noahVoice') === 'kokoro';
+            if (localStorage.getItem('noahVoice') === 'browser') return false;
+            return !(navigator.connection && navigator.connection.saveData);
         } catch (e) {
-            return false;
+            return true;
         }
     }
 
