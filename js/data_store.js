@@ -90,6 +90,13 @@ class DataStore {
         return this._fetch('/attempts', { method: 'POST', body: JSON.stringify({ paperId }) });
     }
 
+    answerFollowUp(attemptId, questionIndex, transcript, sttConfidence = null) {
+        return this._fetch(`/attempts/${attemptId}/questions/${questionIndex}/follow-up`, {
+            method: 'POST',
+            body: JSON.stringify({ transcript, sttConfidence })
+        });
+    }
+
     gradeAnswer(attemptId, questionIndex, transcript, retryCount, sttConfidence = null) {
         return this._fetch(`/attempts/${attemptId}/questions/${questionIndex}/grade`, {
             method: 'POST',

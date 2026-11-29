@@ -116,6 +116,8 @@ class GradeResult(BaseModel):
     # The matched/missing keyword lists are the answer key, so they stay on the
     # server (grading.py still computes them) and are not part of this response.
     topicTag: str
+    # Set when NOAH asks one more question before moving on.
+    followUp: str | None = None
 
 
 class PaperCreate(BaseModel):
@@ -218,6 +220,11 @@ class AttemptGradeRequest(BaseModel):
     sttConfidence: float | None = Field(default=None, ge=0, le=1)
 
 
+class FollowUpRequest(BaseModel):
+    transcript: str = Field(max_length=4000)
+    sttConfidence: float | None = Field(default=None, ge=0, le=1)
+
+
 class AttemptStatusOut(BaseModel):
     attemptedPaperIds: list[str]
     approvedPaperIds: list[str]
@@ -239,6 +246,9 @@ class AnswerReviewOut(BaseModel):
     status: str
     score: int
     maxScore: int
+    followUpQuestion: str | None = None
+    followUpTranscript: str | None = None
+    scoreBeforeFollowUp: int | None = None  # set when the follow-up raised the grade
     # Set only when a teacher changed the grade.
     originalScore: int | None = None
     overrideReason: str | None = None

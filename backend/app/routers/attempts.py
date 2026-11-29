@@ -10,22 +10,24 @@ from app import ratelimit
 from app.config import settings
 from app.database import get_db
 from app.deps import require_student
-from app.grading import evaluate_answer, evaluate_answer_llm
+from app.grading import evaluate_answer, evaluate_answer_llm, safe_follow_up
 from app.models import AttemptAnswer, AttemptEvent, ExamAttempt, Result, RetakeApproval, TestPaper, User
 from app.routers.papers import student_questions
 from app.routers.results import summarize, to_out
-from app.schemas import AttemptEventIn, AttemptGradeRequest, AttemptOut, AttemptStart, AttemptStatusOut, GradeResult, ResultOut
+from app.schemas import AttemptEventIn, AttemptGradeRequest, AttemptOut, FollowUpRequest, AttemptStart, AttemptStatusOut, GradeResult, ResultOut
 
 router = APIRouter(prefix="/api/attempts", tags=["attempts"])
 
 _start_lock = threading.Lock()
 
-# A sitting must be finished within this long per question (the on-screen
+# Default time limit per question when the paper sets none (the on-screen
 # answer window is 60s, so this is generous): it ends an abandoned sitting
-# from being picked up days later. shortcut: derived from the question count
-# because the upload form hardcodes duration_minutes to 10; use the paper's
-# duration once teachers can set it.
+# from being picked up days later.
 SECONDS_PER_QUESTION = 180
+# What a follow-up costs the sitting: NOAH asking it, a 60s answer window,
+# the pause and grading. One is offered only if this much is left for it
+# and for every question still to come.
+FOLLOW_UP_SECONDS = 90
 # Caps the integrity log so a misbehaving page can't fill the table.
 MAX_EVENTS_PER_ATTEMPT = 200
 
@@ -175,30 +177,14 @@ def grade_question(
     question = dict(paper.questions[question_index])
     attempt_pk = attempt.id
 
-    using_llm = bool(settings.gemini_api_key)
-    if using_llm and not _llm_slots.acquire(blocking=False):
-        raise HTTPException(
-            status.HTTP_429_TOO_MANY_REQUESTS,
-            "NOAH is busy grading other answers. Try again in a few seconds.",
-            headers={"Retry-After": "5"},
-        )
-    try:
-        # Only calls that would actually reach the grader count.
-        ratelimit.hit(db, f"grade:{student.id}", *GRADE_LIMIT)
+    # Whether there is time for a follow-up on this question and all those still to come.
+    after_this = attempt.question_count - len(attempt.answers) - 1
+    time_for_follow_up = _seconds_left(attempt) >= (after_this + 1) * FOLLOW_UP_SECONDS
 
-        # The rubric is read server-side from the DB — never trust a client-supplied one.
-        # With Gemini configured, a failure is retried once and then recorded as
-        # "fallback" so a teacher can see which answers got the weaker grader.
-        # (An empty answer skips the LLM by design and is not a failure.)
-        llm_expected = using_llm and bool(payload.transcript.strip())
-        graded = evaluate_answer_llm(question, payload.transcript)
-        if graded is None and llm_expected:
-            graded = evaluate_answer_llm(question, payload.transcript)
-        grader = "llm" if graded else "fallback" if llm_expected else "keyword"
-        graded = graded or evaluate_answer(question, payload.transcript)
-    finally:
-        if using_llm:
-            _llm_slots.release()
+    graded, grader = _grade(db, student, question, payload.transcript)
+    follow_up = None
+    if graded["status"] == "partially_correct" and payload.transcript.strip() and time_for_follow_up:
+        follow_up = safe_follow_up(question, payload.transcript, graded.get("followUp", ""))
 
     db.add(AttemptAnswer(
         attempt_id=attempt_pk,
@@ -214,6 +200,7 @@ def grade_question(
         grader=grader,
         confidence=graded["confidence"],
         stt_confidence=payload.sttConfidence,
+        follow_up_question=follow_up,
     ))
     try:
         db.commit()
@@ -222,7 +209,88 @@ def grade_question(
         # constraint let exactly one through.
         db.rollback()
         raise HTTPException(status.HTTP_409_CONFLICT, "This question has already been answered")
-    return GradeResult(**graded)
+    return GradeResult(**{**graded, "followUp": follow_up})
+
+
+def _grade(db: Session, student: User, question: dict, transcript: str,
+           follow_up_question: str = "", follow_up_answer: str = "") -> tuple[dict, str]:
+    """Grades one answer (or a first answer plus its follow-up) and says which
+    grader did it. Shared so both kinds count against the same limits."""
+    using_llm = bool(settings.gemini_api_key)
+    if using_llm and not _llm_slots.acquire(blocking=False):
+        raise HTTPException(
+            status.HTTP_429_TOO_MANY_REQUESTS,
+            "NOAH is busy grading other answers. Try again in a few seconds.",
+            headers={"Retry-After": "5"},
+        )
+    try:
+        # Only calls that would actually reach the grader count.
+        ratelimit.hit(db, f"grade:{student.id}", *GRADE_LIMIT)
+
+        # The rubric is read server-side from the DB — never trust a client-supplied one.
+        # With Gemini configured, a failure is retried once and then recorded as
+        # "fallback" so a teacher can see which answers got the weaker grader.
+        # (An empty answer skips the LLM by design and is not a failure.)
+        llm_expected = using_llm and bool(transcript.strip())
+        graded = evaluate_answer_llm(question, transcript, follow_up_question, follow_up_answer)
+        if graded is None and llm_expected:
+            graded = evaluate_answer_llm(question, transcript, follow_up_question, follow_up_answer)
+        grader = "llm" if graded else "fallback" if llm_expected else "keyword"
+        # The keyword grader sees only the student's own words, never NOAH's follow-up question.
+        graded = graded or evaluate_answer(question, f"{transcript} {follow_up_answer}".strip())
+    finally:
+        if using_llm:
+            _llm_slots.release()
+    return graded, grader
+
+
+@router.post("/{attempt_id}/questions/{question_index}/follow-up", response_model=GradeResult)
+def answer_follow_up(
+    attempt_id: str,
+    question_index: int,
+    payload: FollowUpRequest,
+    db: Session = Depends(get_db),
+    student: User = Depends(require_student),
+):
+    """The student's reply to the one follow-up NOAH offered for a question.
+    The first answer and the reply are graded together; the grade only rises."""
+    attempt = _own_attempt(db, attempt_id, student)
+    if attempt.result_id:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This attempt is already finished")
+    if _expired(attempt):
+        raise HTTPException(status.HTTP_410_GONE, TIME_UP)
+    answer = next((a for a in attempt.answers if a.question_index == question_index), None)
+    # Only a follow-up the server itself offered, and only once: otherwise this
+    # would be a free regrade of any question.
+    if answer is None or not answer.follow_up_question:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No follow-up was asked for this question")
+    if answer.follow_up_transcript is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This follow-up has already been answered")
+    paper = db.get(TestPaper, attempt.paper_id)
+    if paper is None or question_index >= len(paper.questions):
+        raise HTTPException(status.HTTP_409_CONFLICT, "This paper is no longer available")
+
+    question = dict(paper.questions[question_index])
+    first, asked, answer_id = answer.transcript or "", answer.follow_up_question, answer.id
+    reply = payload.transcript.strip()
+    graded = grader = None
+    if reply:
+        graded, grader = _grade(db, student, question, first, asked, reply)
+
+    answer = db.get(AttemptAnswer, answer_id)  # reloaded: _grade commits, which expires it
+    db.refresh(answer, with_for_update=True)  # two simultaneous replies: one wins
+    if answer.follow_up_transcript is not None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This follow-up has already been answered")
+    answer.follow_up_transcript = reply
+    raised = bool(graded) and graded["score"] > answer.score
+    if raised:
+        answer.score_before_follow_up = answer.score
+        answer.status, answer.score, answer.feedback = graded["status"], graded["score"], graded["feedback"]
+        answer.grader, answer.confidence = grader, graded["confidence"]
+    db.commit()
+    feedback = answer.feedback if raised else "Thank you. Your first answer's grade stands."
+    return GradeResult(status=answer.status, score=answer.score, maxScore=answer.max_score,
+                       confidence=answer.confidence or 0, topicTag=answer.topic_tag, feedback=feedback)
 
 
 @router.post("/{attempt_id}/finish", response_model=ResultOut)

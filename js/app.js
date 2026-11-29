@@ -1167,6 +1167,7 @@ class AppController {
         const isLast = qIndex + 1 === paper.questions.length;
 
         s.phase = 'asking';
+        s.followUp = null;
         s.spoken = '';
         s.pendingAnswer = '';
         s.micProblems = 0;
@@ -1293,7 +1294,26 @@ class AppController {
         setTimeout(async () => {
             if (!s.active || token !== s.token) return;
             let gradeResult;
-            try {
+            if (s.followUp) {
+                // The reply to NOAH's follow-up. The first grade is already saved, so
+                // an empty reply or a failed call just moves on with that grade.
+                try {
+                    gradeResult = transcript ? await window.dataStore.answerFollowUp(s.attemptId, qIndex, transcript, sttConfidence) : null;
+                } catch (err) {
+                    if (!s.active || token !== s.token) return;
+                    if (err.status === 410) {
+                        alert(err.message);
+                        await this.finishKioskExamSession();
+                        return;
+                    }
+                    gradeResult = null;
+                }
+                if (!s.active || token !== s.token) return;
+                if (!gradeResult) {
+                    this.advanceKioskQuestion(token);
+                    return;
+                }
+            } else try {
                 gradeResult = await window.dataStore.gradeAnswer(s.attemptId, qIndex, transcript, s.micProblems, sttConfidence);
             } catch (err) {
                 if (!s.active || token !== s.token) return;
@@ -1327,6 +1347,12 @@ class AppController {
             }
             if (!s.active || token !== s.token) return;
             s.graded.add(qIndex);
+            // Partly right, and the server offered one more question: ask it before
+            // any verdict, since the reply can still raise the grade.
+            if (gradeResult.followUp && !s.followUp) {
+                this.askFollowUp(gradeResult.followUp);
+                return;
+            }
 
             const feedbackAlert = document.getElementById('kioskFeedbackAlert');
             feedbackAlert.classList.remove('hidden');
@@ -1352,6 +1378,30 @@ class AppController {
                 setTimeout(() => this.advanceKioskQuestion(token), 2500);
             }
         }, 2500);
+    }
+
+    askFollowUp(text) {
+        const s = this.examSession;
+        const token = ++s.token;
+        s.phase = 'asking';
+        s.followUp = text;
+        s.spoken = '';
+        s.pendingAnswer = '';
+        s.micProblems = 0;
+        this.clearAnswerTimers();
+
+        const paper = s.selectedPaper;
+        document.getElementById('kioskQuestionCounter').innerText = `Question ${s.currentQuestionIndex + 1} of ${paper.questions.length} · follow-up`;
+        document.getElementById('kioskQuestionText').innerText = text;
+        document.getElementById('kioskTranscriptBox').innerText = 'NOAH has a follow-up question...';
+        document.getElementById('kioskFeedbackAlert').classList.add('hidden');
+        document.getElementById('kioskTextInput').value = '';
+        this.setMicNotice('');
+        this.setTimerDisplay(AppController.ANSWER_WINDOW_MS);
+        this.setAnswerControls({ next: false, typing: false });
+
+        const begin = () => setTimeout(() => this.startAnswerWindow(token), 400);
+        if (window.voiceEngine) window.voiceEngine.speak(text, begin); else begin();
     }
 
     advanceKioskQuestion(token) {
@@ -1425,6 +1475,12 @@ class AppController {
         }
 
         const paper = s.selectedPaper;
+        if (s.followUp && s.pendingAnswer) {
+            // The question itself is graded; this reply can only raise it.
+            try {
+                await window.dataStore.answerFollowUp(s.attemptId, s.currentQuestionIndex, s.pendingAnswer);
+            } catch (err) { /* the first grade stands */ }
+        }
         for (let i = 0; i < paper.questions.length; i++) {
             if (s.graded.has(i)) continue;
             const text = i === s.currentQuestionIndex ? s.pendingAnswer : '';
@@ -2103,9 +2159,14 @@ class AppController {
                 <p class="mt-1">${this.esc(a.questionText ?? 'Question text not recorded')}</p>
                 <p class="eyebrow mt-3">${admin ? 'Student said' : 'You said'}</p>
                 <p class="mt-1">${said}</p>
+                ${a.followUpQuestion ? `
+                <p class="eyebrow mt-3">NOAH followed up</p>
+                <p class="mt-1">${this.esc(a.followUpQuestion)}</p>
+                <p class="mt-1">${a.followUpTranscript == null ? '<span class="text-muted">Not answered</span>' : this.esc(a.followUpTranscript) || '<span class="text-muted">No answer given</span>'}</p>` : ''}
                 ${a.feedback ? `<p class="mt-2 text-xs text-muted">${this.esc(a.feedback)}</p>` : ''}
                 <p class="num mt-2">${this.esc(a.score)} / ${this.esc(a.maxScore)}
                     <span class="pill ml-2">${this.esc(a.status.replace('_', ' '))}</span>
+                    ${a.scoreBeforeFollowUp != null ? `<span class="pill pill-ok ml-1">Raised by the follow-up from ${this.esc(a.scoreBeforeFollowUp)}</span>` : ''}
                     ${adjusted ? `<span class="pill pill-accent ml-1">Adjusted from ${this.esc(a.originalScore)}</span>` : ''}</p>
                 ${adjusted ? `<p class="mt-1 text-xs text-muted">Reason: ${this.esc(a.overrideReason)}${a.overrideBy ? ` · by ${this.esc(a.overrideBy)}` : ''}</p>` : ''}
                 ${admin ? `

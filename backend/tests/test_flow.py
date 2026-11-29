@@ -137,7 +137,7 @@ def test_gemini_failure_is_retried_then_flagged_as_fallback(monkeypatch):
 
     calls = []
     monkeypatch.setattr(attempts, "settings", SimpleNamespace(gemini_api_key="x"))
-    monkeypatch.setattr(attempts, "evaluate_answer_llm", lambda q, t: calls.append(t))  # always fails -> None
+    monkeypatch.setattr(attempts, "evaluate_answer_llm", lambda q, t, *follow: calls.append(t))  # always fails -> None
 
     h, pid = student(9), paper()
     a = client.post("/api/attempts", headers=h, json={"paperId": pid}).json()["attemptId"]
@@ -422,3 +422,76 @@ def test_paper_time_limit_and_opening_window():
         db.get(ExamAttempt, started["attemptId"]).created_at = datetime.utcnow() - timedelta(minutes=3)
         db.commit()
     assert grade(h, started["attemptId"], 0).status_code == 410
+
+
+CELL_Q = dict(text="What is a cell?", keywords=["cell", "membrane", "nucleus", "energy"],
+              acceptedAnswers=["a cell has a membrane and a nucleus and it uses energy"])
+
+
+def cell_paper(n=1, **extra):
+    r = client.post("/api/papers", headers=ADMIN, json=dict(title="Cells", gradeLevel="All Grades", questions=[CELL_Q] * n, **extra))
+    return r.json()["id"]
+
+
+def follow_up(h, attempt, i, text):
+    return client.post(f"/api/attempts/{attempt}/questions/{i}/follow-up", headers=h, json={"transcript": text})
+
+
+def test_a_partly_right_answer_gets_one_follow_up_that_can_only_raise_the_grade():
+    h = student(8)
+    a = client.post("/api/attempts", headers=h, json={"paperId": cell_paper()}).json()["attemptId"]
+    first = grade(h, a, 0, "the cell is the unit of life").json()
+    assert first["status"] == "partially_correct" and first["followUp"]
+    raised = follow_up(h, a, 0, "the membrane and the nucleus hold it together and it uses energy").json()
+    assert raised["status"] == "correct" and raised["score"] == 10
+    assert follow_up(h, a, 0, "again").status_code == 409  # one follow-up only
+    result = client.post(f"/api/attempts/{a}/finish", headers=h).json()
+    review = client.get(f"/api/results/{result['id']}/answers", headers=h).json()[0]
+    assert review["followUpQuestion"] == first["followUp"] and review["scoreBeforeFollowUp"] == 5 and review["score"] == 10
+
+
+def test_follow_ups_are_only_for_questions_the_server_asked_one_on(monkeypatch):
+    from app.routers import attempts
+    h = student(9)
+    a = client.post("/api/attempts", headers=h, json={"paperId": cell_paper(2)}).json()["attemptId"]
+    assert follow_up(h, a, 0, "anything").status_code == 404  # not answered yet
+    right = grade(h, a, 0, "a cell has a membrane and a nucleus and it uses energy").json()
+    assert right["status"] == "correct" and right["followUp"] is None
+    assert follow_up(h, a, 0, "a free regrade please").status_code == 404
+    grade(h, a, 1, "the cell is the unit of life")
+    # A reply graded lower never takes the first grade away.
+    monkeypatch.setattr(attempts, "_grade", lambda *args, **kw: ({"status": "incorrect", "score": 0, "feedback": "x", "confidence": 1}, "llm"))
+    kept = follow_up(h, a, 1, "nonsense").json()
+    assert kept["score"] == 5 and kept["status"] == "partially_correct"
+
+
+def test_no_follow_up_without_time_for_it_or_after_time_is_up():
+    from datetime import datetime, timedelta
+    from app.database import SessionLocal
+    from app.models import ExamAttempt
+    h = student(10)
+    tight = client.post("/api/attempts", headers=h, json={"paperId": cell_paper(2, timeLimitMinutes=2)}).json()["attemptId"]
+    assert grade(h, tight, 0, "the cell is the unit of life").json()["followUp"] is None  # 120s left, 180s needed
+    h2 = student(11)
+    a = client.post("/api/attempts", headers=h2, json={"paperId": cell_paper()}).json()["attemptId"]
+    assert grade(h2, a, 0, "the cell is the unit of life").json()["followUp"]
+    with SessionLocal() as db:
+        db.get(ExamAttempt, a).created_at = datetime.utcnow() - timedelta(hours=2)
+        db.commit()
+    assert follow_up(h2, a, 0, "the membrane and the nucleus").status_code == 410
+
+
+def test_a_follow_up_never_carries_the_answer_key(monkeypatch):
+    from types import SimpleNamespace
+    from app.grading import GENERIC_FOLLOW_UP, safe_follow_up
+    from app.routers import attempts
+    said = "the cell is the unit of life"
+    assert safe_follow_up(CELL_Q, said, "What does the membrane do?") == GENERIC_FOLLOW_UP  # names a missing idea
+    assert safe_follow_up(CELL_Q, said, "Why is the cell called that?") == "Why is the cell called that?"
+    # A follow-up returned with any other verdict is dropped.
+    monkeypatch.setattr(attempts, "settings", SimpleNamespace(gemini_api_key="x"))
+    monkeypatch.setattr(attempts, "evaluate_answer_llm", lambda *a: {"status": "correct", "score": 10, "maxScore": 10, "confidence": 1,
+                                                                    "feedback": "ok", "topicTag": "t", "followUp": "Say more?"})
+    h = student(12)
+    a = client.post("/api/attempts", headers=h, json={"paperId": cell_paper()}).json()["attemptId"]
+    assert grade(h, a, 0, said).json()["followUp"] is None

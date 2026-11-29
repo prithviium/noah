@@ -161,6 +161,11 @@ class AttemptAnswer(Base):
     grader = Column(String, nullable=True)  # "llm", "keyword" (no Gemini key), or "fallback" (Gemini failed)
     confidence = Column(Float, nullable=True)
     stt_confidence = Column(Float, nullable=True)  # speech recogniser's score, client-reported
+    # One follow-up, offered by the server for a partly correct answer. The
+    # grade can only rise from it; score_before_follow_up keeps the first one.
+    follow_up_question = Column(Text, nullable=True)
+    follow_up_transcript = Column(Text, nullable=True)
+    score_before_follow_up = Column(Integer, nullable=True)
     # A teacher's correction. `score` stays what the grader gave, so the
     # original is never lost; everything downstream reads final_score.
     override_score = Column(Integer, nullable=True)
