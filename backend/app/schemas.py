@@ -129,6 +129,7 @@ class PaperCreate(BaseModel):
     durationMinutes: int = Field(default=10, ge=1, le=600)
     timeLimitMinutes: int | None = Field(default=None, ge=1, le=600)
     practice: bool = False
+    language: Literal["en", "hi"] = "en"  # the language NOAH asks, listens and grades in
     opensAt: datetime | None = None
     closesAt: datetime | None = None
     questions: list[QuestionIn] = Field(max_length=200)
@@ -157,6 +158,7 @@ class PaperOut(BaseModel):
     durationMinutes: int
     timeLimitMinutes: int | None = None
     practice: bool = False
+    language: str = "en"
     opensAt: str | None = None  # ISO 8601 UTC
     closesAt: str | None = None
     questions: list[dict]

@@ -46,7 +46,8 @@ class DocumentParser {
         return this._tesseractPromise;
     }
 
-    async parseFile(file) {
+    // language: 'en' or 'hi'. It picks the OCR model and how keywords are chosen.
+    async parseFile(file, language = 'en') {
         const fileType = file.type || '';
         const fileName = file.name || '';
 
@@ -57,13 +58,13 @@ class DocumentParser {
             extractedText = await this.extractTextFromPdf(file);
         } else if (fileType.includes('image') || fileName.match(/\.(png|jpe?g|webp|bmp)$/i)) {
             await this.ensureTesseract();
-            extractedText = await this.extractTextFromImage(file);
+            extractedText = await this.extractTextFromImage(file, language);
         } else {
             // Text or fallback file
             extractedText = await file.text();
         }
 
-        return this.parseQuestionsFromText(extractedText, fileName);
+        return this.parseQuestionsFromText(extractedText, fileName, language);
     }
 
     async extractTextFromPdf(file) {
@@ -121,14 +122,13 @@ class DocumentParser {
         return out;
     }
 
-    async extractTextFromImage(file) {
-        if (!window.Tesseract) {
-            console.warn('Tesseract OCR library not loaded. Creating placeholder question prompt.');
-            return `Question 1: What is the main subject covered in this uploaded test paper image (${file.name})?\nQuestion 2: Explain the primary concept depicted in the diagram.`;
-        }
+    async extractTextFromImage(file, language = 'en') {
+        // Invented placeholder questions would be graded against a made-up key, so fail instead.
+        if (!window.Tesseract) throw new Error('The text reader did not load. Check your connection and try again.');
 
         try {
-            const worker = await window.Tesseract.createWorker('eng');
+            // Hindi papers often mix in English terms, so read both scripts.
+            const worker = await window.Tesseract.createWorker(language === 'hi' ? 'hin+eng' : 'eng');
             const imageUrl = URL.createObjectURL(file);
             const ret = await worker.recognize(imageUrl);
             await worker.terminate();
@@ -137,11 +137,11 @@ class DocumentParser {
             return ret.data.text;
         } catch (err) {
             console.error('OCR Error:', err);
-            return `Question 1: Explain the scientific principles shown in ${file.name}.\nQuestion 2: State the definition of key terms listed in the paper.`;
+            throw new Error('Could not read the text in this image. Try a clearer photo or a PDF.');
         }
     }
 
-    parseQuestionsFromText(rawText, fileName) {
+    parseQuestionsFromText(rawText, fileName, language = 'en') {
         if (!rawText || rawText.trim().length === 0) {
             throw new Error('No text could be read from this file. Try a clearer scan, or a PDF whose text can be selected.');
         }
@@ -151,10 +151,13 @@ class DocumentParser {
         // come in a separate section at the end ("Answer Key" / "Solutions").
         // Solutions are kept apart from the question text: the question is
         // what NOAH asks, the solution is what the student's answer is judged by.
+        // Devanagari digits (१२३) become 1 2 3, so "प्रश्न १" numbers like "Q1".
+        rawText = rawText.replace(/[०-९]/g, d => String(d.charCodeAt(0) - 0x966));
         let lines = rawText.split('\n');
-        const qRegex = /^(?:Q\s*(\d+)[:.)]?|Question\s*(\d+)[:.)]?|(\d+)[.)])\s*(.*)/i;
-        const answerMarkRegex = /^(?:correct\s+)?(?:answer|ans|solution|sol|key)\s*[:.\-]\s*(.*)/i;
-        const keyHeadingRegex = /^(?:answer\s*key|answers|solutions?|marking\s*scheme|model\s*answers?)\s*:?\s*$/i;
+        // Hindi papers: प्रश्न (question), उत्तर / हल (answer), उत्तर कुंजी / उत्तरमाला (answer key).
+        const qRegex = /^(?:(?:Q|प्रश्न)\s*(\d+)[:.)।]?|Question\s*(\d+)[:.)]?|(\d+)[.)])\s*(.*)/i;
+        const answerMarkRegex = /^(?:correct\s+)?(?:answer|ans|solution|sol|key|उत्तर|हल)\s*[:.\-]\s*(.*)/i;
+        const keyHeadingRegex = /^(?:answer\s*key|answers|solutions?|marking\s*scheme|model\s*answers?|उत्तर\s*कुंजी|उत्तरमाला|उत्तर)\s*:?\s*$/i;
 
         // Worksheets open with a title block (class, subject, marks). Once there
         // are numbered questions, everything above the first one is not a question.
@@ -245,8 +248,9 @@ class DocumentParser {
                     id: `q_parsed_${idx + 1}`,
                     text: cleanText.length > 5 ? cleanText : `Question ${idx + 1}: Explain the concept in your own words.`,
                     // The solution is the expected answer; the question text never is.
-                    acceptedAnswers: solution ? [solution.toLowerCase().replace(/[^\w\s]/gi, '')] : [],
-                    keywords: this.generateKeywords(solution || cleanText),
+                    // \p{L}\p{M}: plain [^\w\s] would delete every Devanagari letter.
+                    acceptedAnswers: solution ? [solution.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, '')] : [],
+                    keywords: this.generateKeywords(solution || cleanText, language),
                     solution,
                     topicTag: this.inferTopic(cleanText, fileName),
                     points: 10
@@ -266,17 +270,21 @@ class DocumentParser {
     }
 
     splitInlineSolution(entry) {
-        const at = entry.question.search(/\s(?:correct\s+)?(?:answer|ans|solution|sol)\s*[:\-]\s*/i);
+        const at = entry.question.search(/\s(?:correct\s+)?(?:answer|ans|solution|sol|उत्तर|हल)\s*[:\-]\s*/i);
         if (at < 0) return;
-        const tail = entry.question.slice(at).replace(/^\s*(?:correct\s+)?(?:answer|ans|solution|sol)\s*[:\-]\s*/i, '');
+        const tail = entry.question.slice(at).replace(/^\s*(?:correct\s+)?(?:answer|ans|solution|sol|उत्तर|हल)\s*[:\-]\s*/i, '');
         entry.question = entry.question.slice(0, at);
         entry.solution = tail;
     }
 
-    generateKeywords(text) {
-        const stopWords = new Set(['what', 'is', 'the', 'a', 'an', 'and', 'or', 'of', 'in', 'to', 'for', 'with', 'on', 'at', 'by', 'from', 'explain', 'describe', 'state', 'how', 'does', 'why']);
-        const words = text.toLowerCase().replace(/[^\w\s]/gi, '').split(/\s+/);
-        const filtered = words.filter(w => w.length > 3 && !stopWords.has(w));
+    generateKeywords(text, language = 'en') {
+        const stopWords = new Set(language === 'hi'
+            ? ['है', 'हैं', 'था', 'थे', 'थी', 'होता', 'होती', 'होते', 'का', 'की', 'के', 'को', 'से', 'में', 'पर', 'और', 'या', 'यह', 'वह', 'इस', 'उस',
+               'जो', 'कि', 'तो', 'भी', 'एक', 'ने', 'लिए', 'क्या', 'कैसे', 'क्यों', 'कौन', 'बताइए', 'समझाइए', 'लिखिए', 'कीजिए', 'अपनी', 'अपने', 'करते', 'करता', 'करती']
+            : ['what', 'is', 'the', 'a', 'an', 'and', 'or', 'of', 'in', 'to', 'for', 'with', 'on', 'at', 'by', 'from', 'explain', 'describe', 'state', 'how', 'does', 'why']);
+        const words = text.toLowerCase().replace(/[^\p{L}\p{M}\p{N}\s]/gu, '').split(/\s+/);
+        // Hindi words are shorter in code units (पानी is 4), so the floor is lower.
+        const filtered = words.filter(w => w.length > (language === 'hi' ? 2 : 3) && !stopWords.has(w));
         return Array.from(new Set(filtered)).slice(0, 8);
     }
 

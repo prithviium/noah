@@ -116,8 +116,8 @@ def export_results(db: Session = Depends(get_db), _: Principal = Depends(require
             r.score, r.status, r.correct_count, r.partial_count, r.wrong_count,
             "; ".join(r.struggling_topics or []), r.pronunciation_note)])
     return Response(
-        out.getvalue(),
-        media_type="text/csv",
+        "\ufeff" + out.getvalue(),  # BOM: without it Excel shows Hindi names and titles as garbage
+        media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": 'attachment; filename="noah-results.csv"'},
     )
 

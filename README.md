@@ -76,7 +76,8 @@ PRODUCT.md, DESIGN.md   product context and the design system
 3. Finishing the attempt builds the final result from the stored grades. There is no endpoint for submitting a score.
 4. A sitting has a server-side time limit: the paper's own limit if the teacher set one when publishing, otherwise 3 minutes per question. The exam screen shows the minutes left. A paper can also have opening and closing times; outside them no new sitting can start, but one already under way runs to its own limit. After that no more answers are accepted, and finishing scores any unanswered questions zero. A student who comes back to a sitting that has run out is told so, and the sitting is marked instead of resumed.
 5. A teacher can publish a paper as a **practice paper**. Students can sit it as often as they like, with feedback after every answer; a practice sitting never creates a result, so it stays out of exports, analytics and the one-sitting lock, and teachers see only how many times each student practised.
-6. The exam page reports leaving full screen, switching tabs and pasting. Teachers see these as an integrity log beside the result. They are flags to weigh, not penalties.
+6. A paper is in English or Hindi, chosen before upload. For Hindi, the paper is read with Hindi OCR (and understands प्रश्न / उत्तर / उत्तर कुंजी), NOAH listens with Hindi speech recognition and reads questions with the browser's Hindi voice, and both graders answer in Hindi (Gemini accepts Hinglish and English terms). Chrome and Edge have a Hindi voice; where a browser has none, NOAH says so and the student reads the questions on screen. The Kokoro voice is English-only, so Hindi papers use the browser voice.
+7. The exam page reports leaving full screen, switching tabs and pasting. Teachers see these as an integrity log beside the result. They are flags to weigh, not penalties.
 
 ## Security notes
 

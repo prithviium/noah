@@ -79,6 +79,7 @@ class TestPaper(Base):
     closes_at = Column(DateTime, nullable=True)
     # A practice paper can be sat any number of times; its scores are never recorded as results.
     practice = Column(Boolean, nullable=True)
+    language = Column(String, nullable=True)  # "hi" for a Hindi paper; None = English
     questions = Column(JSON, nullable=False, default=list)
     created_at = Column(DateTime, default=datetime.utcnow)
 

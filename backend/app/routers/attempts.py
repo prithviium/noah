@@ -10,7 +10,7 @@ from app import ratelimit
 from app.config import settings
 from app.database import get_db
 from app.deps import require_student
-from app.grading import evaluate_answer, evaluate_answer_llm, safe_follow_up
+from app.grading import evaluate_answer, evaluate_answer_llm, safe_follow_up, say
 from app.models import AttemptAnswer, AttemptEvent, ExamAttempt, Result, RetakeApproval, TestPaper, User
 from app.routers.papers import student_questions
 from app.routers.results import summarize, to_out
@@ -183,7 +183,7 @@ def grade_question(
     # Copy out everything needed from the ORM objects: ratelimit.hit commits,
     # which expires them, and the connection should go back to the pool while
     # the slow LLM call runs instead of being held for its whole duration.
-    question = dict(paper.questions[question_index])
+    question = {**paper.questions[question_index], "language": paper.language or "en"}
     attempt_pk = attempt.id
 
     # Whether there is time for a follow-up on this question and all those still to come.
@@ -279,7 +279,7 @@ def answer_follow_up(
     if paper is None or question_index >= len(paper.questions):
         raise HTTPException(status.HTTP_409_CONFLICT, "This paper is no longer available")
 
-    question = dict(paper.questions[question_index])
+    question = {**paper.questions[question_index], "language": paper.language or "en"}
     first, asked, answer_id = answer.transcript or "", answer.follow_up_question, answer.id
     reply = payload.transcript.strip()
     graded = grader = None
@@ -297,7 +297,7 @@ def answer_follow_up(
         answer.status, answer.score, answer.feedback = graded["status"], graded["score"], graded["feedback"]
         answer.grader, answer.confidence = grader, graded["confidence"]
     db.commit()
-    feedback = answer.feedback if raised else "Thank you. Your first answer's grade stands."
+    feedback = answer.feedback if raised else say(question, "stands")
     return GradeResult(status=answer.status, score=answer.score, maxScore=answer.max_score,
                        confidence=answer.confidence or 0, topicTag=answer.topic_tag, feedback=feedback)
 

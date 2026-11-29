@@ -629,6 +629,7 @@ class AppController {
                     durationMinutes: 10,
                     timeLimitMinutes: limit ? Number(limit) : null,
                     practice: document.getElementById('parsedPaperPractice').checked,
+                    language: this.pendingParsedPaper.language || 'en',
                     opensAt: utc('parsedPaperOpensAt'),
                     closesAt: utc('parsedPaperClosesAt'),
                     questions: this.pendingParsedPaper.questions
@@ -659,7 +660,9 @@ class AppController {
         statusBox.innerText = `NOAH is processing and OCR-parsing document "${file.name}"... Please wait.`;
 
         try {
-            const parsedData = await window.documentParser.parseFile(file);
+            const language = document.getElementById('paperLanguageSelect').value;
+            const parsedData = await window.documentParser.parseFile(file, language);
+            parsedData.language = language;
             this.pendingParsedPaper = parsedData;
 
             statusBox.classList.add('hidden');
@@ -792,7 +795,7 @@ class AppController {
                     <div class="min-w-0">
                         <p class="text-lg leading-snug">${this.esc(paper.title)}</p>
                         <p class="mt-1 text-xs text-muted">${this.esc(paper.gradeLevel)} · ${paper.questionCount} oral questions · ${minutes} min
-                            ${paper.practice ? '<span class="pill pill-accent ml-2">Practice</span>' : ''}${openNote ? `<span class="pill ml-2">${this.esc(openNote)}</span>` : ''}${locked ? '<span class="pill ml-2">Attempted</span>' : ''}${retake ? '<span class="pill pill-ok ml-2">Retake approved</span>' : ''}</p>
+                            ${paper.language === 'hi' ? '<span class="pill ml-2" lang="hi">हिंदी</span>' : ''}${paper.practice ? '<span class="pill pill-accent ml-2">Practice</span>' : ''}${openNote ? `<span class="pill ml-2">${this.esc(openNote)}</span>` : ''}${locked ? '<span class="pill ml-2">Attempted</span>' : ''}${retake ? '<span class="pill pill-ok ml-2">Retake approved</span>' : ''}</p>
                         ${locked ? '<p class="mt-1 text-xs text-muted">Your teacher must approve another attempt.</p>' : ''}
                     </div>
                     ${locked
@@ -1093,8 +1096,11 @@ class AppController {
             attempt = await window.dataStore.startAttempt(paperId);
             // Question text only arrives once the sitting has started.
             paper = { ...paper, questions: attempt.questions };
-            // A neural voice (if switched on) is slower to make than to play: start on every question now.
-            if (window.voiceEngine) window.voiceEngine.prepare(paper.questions.map(q => q.text));
+            if (window.voiceEngine) {
+                window.voiceEngine.setLanguage(paper.language === 'hi' ? 'hi-IN' : 'en-US');
+                // A neural voice (if switched on) is slower to make than to play: start on every question now.
+                window.voiceEngine.prepare(paper.questions.map(q => q.text));
+            }
         } catch (err) {
             this.leaveExamFullscreen();
             alert(err.message || 'Could not start this exam. Please try again.');
@@ -1118,6 +1124,21 @@ class AppController {
         document.getElementById('noahFullScreenKiosk').classList.remove('hidden');
         if (window.audioVisualizer) {
             window.audioVisualizer.moveToContainer('fullKioskParticleContainer');
+        }
+        // So screen readers pronounce Hindi as Hindi and the browser picks a Devanagari font.
+        const lang = paper.language === 'hi' ? 'hi' : 'en';
+        ['kioskQuestionText', 'kioskTranscriptBox', 'kioskTextInput', 'kioskFeedbackAlert'].forEach(id => { document.getElementById(id).lang = lang; });
+        if (window.voiceEngine) {
+            const session = this.examSession;
+            window.voiceEngine.onMissingVoice = () => {
+                if (session.noHindiVoiceShown || session !== this.examSession) return;
+                session.noHindiVoiceShown = true;
+                this.showKioskDialog(
+                    'No Hindi voice in this browser',
+                    'NOAH cannot read Hindi aloud here, so read each question on screen. You can still answer by speaking or typing. (Microsoft Edge and Android phones usually have a Hindi voice.)',
+                    [{ label: 'OK', primary: true, onClick: () => this.hideKioskDialog() }]
+                );
+            };
         }
 
         this.deliverKioskQuestion();
@@ -1517,7 +1538,10 @@ class AppController {
         this.clearAnswerTimers();
 
         document.getElementById('noahFullScreenKiosk').classList.add('hidden');
-        if (window.voiceEngine) window.voiceEngine.forgetPrepared();
+        if (window.voiceEngine) {
+            window.voiceEngine.forgetPrepared();
+            window.voiceEngine.setLanguage('en-US');
+        }
         this.hideKioskDialog();
         this.showFullscreenGate(false);
         if (window.voiceEngine) {
@@ -1681,7 +1705,7 @@ class AppController {
             } else {
                 papersTbody.innerHTML = papers.map(p => `
                     <tr class="border-b border-line transition hover:bg-sunken">
-                        <td data-label="Title" class="py-4 pr-4">${this.esc(p.title)}
+                        <td data-label="Title" class="py-4 pr-4"><span lang="${p.language === 'hi' ? 'hi' : 'en'}">${this.esc(p.title)}</span>${p.language === 'hi' ? ' <span class="pill">Hindi</span>' : ''}
                             <span class="block text-xs text-muted">${p.timeLimitMinutes || p.questions.length * 3} min${p.opensAt ? ` · opens ${this.esc(this.when(p.opensAt))}` : ''}${p.closesAt ? ` · closes ${this.esc(this.when(p.closesAt))}` : ''}</span></td>
                         <td data-label="Subject" class="py-4 pr-4 text-muted">${this.esc(subjectsById[p.subjectId] || '—')}</td>
                         <td data-label="Grade" class="py-4 pr-4 text-muted">${this.esc(p.gradeLevel)}</td>
@@ -2151,6 +2175,10 @@ class AppController {
         </div>`;
     }
 
+    langAttr(text) {
+        return VoiceEngine.isHindi(text) ? ' lang="hi"' : '';
+    }
+
     answersHtml(resultId, answers, admin) {
         if (!answers.length) return '<p class="py-3 text-xs text-muted">No answers recorded.</p>';
         const graders = { llm: 'Graded by Gemini', keyword: 'Graded by the keyword matcher', fallback: 'Graded by the keyword matcher because Gemini was unavailable, check this grade', timeout: 'Not answered: time ran out' };
@@ -2162,14 +2190,14 @@ class AppController {
             return `
             <div class="rule-row py-3 text-sm">
                 <p class="eyebrow">Question ${a.questionIndex + 1} · ${this.esc(a.topicTag)}</p>
-                <p class="mt-1">${this.esc(a.questionText ?? 'Question text not recorded')}</p>
+                <p class="mt-1"${this.langAttr(a.questionText)}>${this.esc(a.questionText ?? 'Question text not recorded')}</p>
                 <p class="eyebrow mt-3">${admin ? 'Student said' : 'You said'}</p>
-                <p class="mt-1">${said}</p>
+                <p class="mt-1"${this.langAttr(a.transcript)}>${said}</p>
                 ${a.followUpQuestion ? `
                 <p class="eyebrow mt-3">NOAH followed up</p>
                 <p class="mt-1">${this.esc(a.followUpQuestion)}</p>
                 <p class="mt-1">${a.followUpTranscript == null ? '<span class="text-muted">Not answered</span>' : this.esc(a.followUpTranscript) || '<span class="text-muted">No answer given</span>'}</p>` : ''}
-                ${a.feedback ? `<p class="mt-2 text-xs text-muted">${this.esc(a.feedback)}</p>` : ''}
+                ${a.feedback ? `<p class="mt-2 text-xs text-muted"${this.langAttr(a.feedback)}>${this.esc(a.feedback)}</p>` : ''}
                 <p class="num mt-2">${this.esc(a.score)} / ${this.esc(a.maxScore)}
                     <span class="pill ml-2">${this.esc(a.status.replace('_', ' '))}</span>
                     ${a.scoreBeforeFollowUp != null ? `<span class="pill pill-ok ml-1">Raised by the follow-up from ${this.esc(a.scoreBeforeFollowUp)}</span>` : ''}

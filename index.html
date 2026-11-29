@@ -242,6 +242,14 @@
             <!-- Paper uploader -->
             <div class="mt-12">
                 <div class="min-w-0">
+                    <div class="mb-4 flex flex-wrap items-center gap-3">
+                        <label for="paperLanguageSelect" class="eyebrow">Paper language</label>
+                        <select id="paperLanguageSelect" class="field field-rect w-auto">
+                            <option value="en" selected>English</option>
+                            <option value="hi">Hindi (हिंदी)</option>
+                        </select>
+                        <span class="text-xs text-muted">Choose before uploading: it sets how the paper is read, and the language NOAH asks, listens and grades in.</span>
+                    </div>
                     <div id="pdfPhotoDropZone" class="cursor-pointer rounded-panel border border-dashed border-line-strong bg-surface p-10 text-center transition hover:border-ink">
                         <p class="text-base">Drop a PDF or photo here</p>
                         <p class="mb-5 mt-1 text-xs text-muted">.pdf .png .jpg .jpeg .webp</p>

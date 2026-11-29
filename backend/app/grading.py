@@ -6,6 +6,7 @@ browser to be graded.
 import json
 import logging
 import re
+import unicodedata
 
 import requests
 
@@ -28,6 +29,12 @@ GRADE_RESPONSE_SCHEMA = {
     },
     "required": ["status", "score", "confidence", "feedback", "matchedKeywords", "missingKeywords"],
 }
+
+
+HINDI_INSTRUCTION = """
+This exam is in Hindi. Expect the student to answer in Hindi; accept English technical terms and
+Hinglish as long as the ideas are right. Write feedback and followUp in Hindi (Devanagari script).
+"""
 
 
 def evaluate_answer_llm(question: dict, transcript: str, follow_up_question: str = "", follow_up_answer: str = "") -> dict | None:
@@ -71,7 +78,7 @@ answers or name concepts the student failed to mention.
 score must be an integer from 0 to {points} ({points} for correct, roughly half for partially_correct,
 0 for incorrect). confidence is your certainty in this judgment, 0 to 1.
 matchedKeywords/missingKeywords must be drawn only from the rubric keywords.
-
+{HINDI_INSTRUCTION if question.get("language") == "hi" else ""}
 followUp: only when the status is partially_correct and there is no follow_up_question yet, one short,
 open question (under 25 words) inviting the student to explain more of what they already said, such as
 "Can you say why that happens?". It must not name, hint at or define any idea, term or fact from the
@@ -136,27 +143,72 @@ reference answers or rubric keywords that the student has not already said. Othe
 
 GENERIC_FOLLOW_UP = "You're partly there. Can you explain that in more detail, and say why?"
 
+# Everything the keyword grader and the follow-up flow say, read aloud in the paper's language.
+SAY = {
+    "en": {
+        "empty": "No response received. Question marked as incorrect.",
+        "short": "Incomplete response. Simply stating a term is insufficient. You must provide a full spoken explanation.",
+        "correct": "Affirmative. Precise and complete response. You correctly defined the concept including {terms}.",
+        "correct_no_terms": "Affirmative. Precise and complete response.",
+        "partial": "Partially correct. You identified key terms like {terms}, but your explanation lacked full detail.",
+        "partial_no_terms": "Partially correct. Your explanation lacked full detail.",
+        "incorrect": "Incorrect response. Essential explanatory details and key parameters were missing.",
+        "follow_up": GENERIC_FOLLOW_UP,
+        "stands": "Thank you. Your first answer's grade stands.",
+    },
+    "hi": {
+        "empty": "कोई उत्तर नहीं मिला। इस प्रश्न को गलत माना गया है।",
+        "short": "उत्तर अधूरा है। केवल एक शब्द बताना काफ़ी नहीं है। कृपया पूरी व्याख्या बोलकर दीजिए।",
+        "correct": "बहुत अच्छा। उत्तर सटीक और पूरा है। आपने {terms} सही बताया।",
+        "correct_no_terms": "बहुत अच्छा। उत्तर सटीक और पूरा है।",
+        "partial": "आंशिक रूप से सही। आपने {terms} जैसे मुख्य शब्द बताए, पर व्याख्या पूरी नहीं थी।",
+        "partial_no_terms": "आंशिक रूप से सही। व्याख्या पूरी नहीं थी।",
+        "incorrect": "उत्तर गलत है। ज़रूरी व्याख्या और मुख्य बातें छूट गईं।",
+        "follow_up": "आप सही दिशा में हैं। क्या आप इसे थोड़ा और विस्तार से समझा सकते हैं, और बता सकते हैं कि ऐसा क्यों होता है?",
+        "stands": "धन्यवाद। आपके पहले उत्तर का अंक वही रहेगा।",
+    },
+}
+
+
+def say(question: dict, key: str, terms: list[str] | None = None) -> str:
+    lines = SAY.get(question.get("language") or "en", SAY["en"])
+    if terms is None:
+        return lines[key]
+    return lines[key].format(terms=", ".join(terms)) if terms else lines[f"{key}_no_terms"]
+
 
 def safe_follow_up(question: dict, transcript: str, proposed: str) -> str:
     """The follow-up is read aloud to the student, so it must never carry the
     answer key: a word from the keywords or accepted answers that the student
     hasn't said (and the question doesn't contain) swaps it for a generic one.
     A prompt asking the model not to leak is not enough on its own."""
+    generic = say(question, "follow_up")
     proposed = " ".join((proposed or "").split())[:240]
     if not proposed:
-        return GENERIC_FOLLOW_UP
-    allowed = set(_clean(transcript).split()) | set(_clean(question.get("text") or "").split())
+        return generic
+    hindi = question.get("language") == "hi"
+    function_words = HINDI_FUNCTION_WORDS if hindi else FUNCTION_WORDS
     key_words = {w for k in (question.get("keywords") or []) for w in _clean(k).split()}
     key_words |= {w for a in (question.get("acceptedAnswers") or []) for w in _clean(a).split()
-                  if len(w) > 3 and w not in FUNCTION_WORDS}
-    if any(w in key_words and w not in allowed for w in _clean(proposed).split()):
-        return GENERIC_FOLLOW_UP
-    return proposed
+                  if len(w) > (1 if hindi else 3) and w not in function_words}
+    said = f" {_clean(transcript)} {_clean(question.get('text') or '')} "
+    asked = _clean(proposed)
+    if hindi:
+        # Hindi joins and inflects words, so whole-word matching misses leaks:
+        # any answer-key word inside the follow-up counts (a false alarm only
+        # costs a generic follow-up).
+        leaked = any(w in asked and w not in said for w in key_words)
+    else:
+        leaked = any(w in key_words and f" {w} " not in said for w in asked.split())
+    return generic if leaked else proposed
 
 
 EXPLANATORY_PHRASES = [
     "is a", "is an", "are", "caused by", "used to", "means", "defined as",
     "process of", "refers to", "occurs when", "equal to", "equals", "result of", "due to",
+]
+HINDI_EXPLANATORY_PHRASES = [
+    "क्योंकि", "का अर्थ", "का मतलब", "कहते हैं", "कहलाता", "के कारण", "इसलिए", "होता है", "होती है", "होते हैं",
 ]
 
 
@@ -168,17 +220,25 @@ FUNCTION_WORDS = {
     "by", "for", "from", "with", "and", "or", "but", "so", "because", "that", "this", "these", "those",
     "which", "when", "as", "into", "than", "then", "they", "their", "has", "have", "can", "will", "do", "does",
 }
+HINDI_FUNCTION_WORDS = {
+    "है", "हैं", "था", "थे", "थी", "हो", "होता", "होती", "होते", "का", "की", "के", "को", "से", "में", "पर",
+    "और", "या", "यह", "वह", "ये", "वे", "इस", "उस", "जो", "कि", "तो", "भी", "एक", "ने", "लिए", "क्योंकि",
+    "इसलिए", "जब", "तब", "यदि", "अगर", "जाता", "जाती", "जाते", "करता", "करती", "करते", "कर", "रहा", "रही", "रहे",
+}
 
 
 def _clean(text: str) -> str:
-    return re.sub(r"[^\w\s]", "", text.lower()).strip()
+    # Punctuation and symbols become spaces; letters, digits and combining marks
+    # stay. (A regex like [^\w\s] would delete Hindi vowel signs: प्रकाश -> परकश.)
+    return " ".join("".join(" " if unicodedata.category(c)[0] in "PS" else c for c in text.lower()).split())
 
 
-def _has_keyword(kw: str, clean_transcript: str) -> bool:
-    # Whole words only ("ant" must not match "important"); the keyword is cleaned
-    # the same way as the transcript so punctuation in it can still match.
-    kw = _clean(kw)
-    return bool(kw) and re.search(rf"\b{re.escape(kw)}\b", clean_transcript) is not None
+def _has_keyword(kw: str, words: list[str]) -> bool:
+    # Whole words only, compared as tokens: "ant" must not match "important",
+    # and प्रकाश must not match प्रकाशित. (\b can't do this for Devanagari.)
+    kw_words = _clean(kw).split()
+    n = len(kw_words)
+    return bool(n) and any(words[i:i + n] == kw_words for i in range(len(words) - n + 1))
 
 
 def evaluate_answer(question: dict, transcript: str) -> dict:
@@ -193,27 +253,24 @@ def evaluate_answer(question: dict, transcript: str) -> dict:
             "score": 0,
             "maxScore": points,
             "confidence": 0,
-            "feedback": "No response received. Question marked as incorrect.",
+            "feedback": say(question, "empty"),
             "matchedKeywords": [],
             "missingKeywords": keywords,
             "topicTag": topic_tag,
         }
 
-    clean_transcript = _clean(transcript)
-    words = [w for w in clean_transcript.split() if w]
+    words = _clean(transcript).split()
+    hindi = question.get("language") == "hi"
 
     # 1. Lazy single-word answers
     if len(words) < 3:
-        matched = [kw for kw in keywords if _has_keyword(kw, clean_transcript)]
+        matched = [kw for kw in keywords if _has_keyword(kw, words)]
         return {
             "status": "incorrect",
             "score": 0,
             "maxScore": points,
             "confidence": 0.1,
-            "feedback": (
-                "Incomplete response. Simply stating a term is insufficient. "
-                "You must provide a full spoken explanation."
-            ),
+            "feedback": say(question, "short"),
             "matchedKeywords": matched,
             "missingKeywords": keywords,
             "topicTag": topic_tag,
@@ -223,7 +280,7 @@ def evaluate_answer(question: dict, transcript: str) -> dict:
     matched_keywords = []
     missing_keywords = []
     for kw in keywords:
-        if _has_keyword(kw, clean_transcript):
+        if _has_keyword(kw, words):
             matched_keywords.append(kw)
         else:
             missing_keywords.append(kw)
@@ -233,7 +290,7 @@ def evaluate_answer(question: dict, transcript: str) -> dict:
     highest_similarity_ratio = 0.0
     trans_set = set(words)
     for ans in accepted_answers:
-        ans_words = [w for w in _clean(ans).split() if w]
+        ans_words = _clean(ans).split()
         if not ans_words:
             continue
         intersection = sum(1 for w in ans_words if w in trans_set)
@@ -241,8 +298,10 @@ def evaluate_answer(question: dict, transcript: str) -> dict:
         highest_similarity_ratio = max(highest_similarity_ratio, similarity)
 
     # Whole words, like keywords: "are" must not match "square".
-    has_explanatory_structure = any(_has_keyword(phrase, clean_transcript) for phrase in EXPLANATORY_PHRASES)
-    reads_as_sentences = sum(w in FUNCTION_WORDS for w in words) / len(words) >= 0.2
+    phrases = HINDI_EXPLANATORY_PHRASES if hindi else EXPLANATORY_PHRASES
+    has_explanatory_structure = any(_has_keyword(phrase, words) for phrase in phrases)
+    function_words = HINDI_FUNCTION_WORDS if hindi else FUNCTION_WORDS
+    reads_as_sentences = sum(w in function_words for w in words) / len(words) >= 0.2
 
     combined_score = (
         (keyword_coverage_ratio * 0.5)
@@ -258,11 +317,7 @@ def evaluate_answer(question: dict, transcript: str) -> dict:
     ):
         status = "correct"
         score = points
-        matched_preview = ", ".join(matched_keywords[:3]) or "essential parameters"
-        feedback = (
-            f"Affirmative. Precise and complete response. You correctly defined the "
-            f"concept including {matched_preview}."
-        )
+        feedback = say(question, "correct", matched_keywords[:3])
     elif matched_keywords or highest_similarity_ratio >= 0.3 or (not keywords and not accepted_answers and len(words) >= 4):
         # Partial credit needs some real overlap with the rubric. (A paper with
         # no keywords and no solution has nothing to compare against, so only
@@ -270,15 +325,11 @@ def evaluate_answer(question: dict, transcript: str) -> dict:
         # keywords the student missed: that would hand them the answer key.
         status = "partially_correct"
         score = round(points * 0.5)
-        matched_preview = ", ".join(matched_keywords) or "some concepts"
-        feedback = (
-            f"Partially correct. You identified key terms like {matched_preview}, but "
-            "your explanation lacked full detail."
-        )
+        feedback = say(question, "partial", matched_keywords)
     else:
         status = "incorrect"
         score = 0
-        feedback = "Incorrect response. Essential explanatory details and key parameters were missing."
+        feedback = say(question, "incorrect")
 
     return {
         "status": status,

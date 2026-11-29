@@ -345,7 +345,8 @@ def test_paper_analytics_csv_export_and_total():
 
     res = client.get("/api/results/export.csv", headers=ADMIN)
     assert res.headers["content-type"].startswith("text/csv") and "attachment" in res.headers["content-disposition"]
-    rows = list(csv.reader(io.StringIO(res.text)))
+    assert res.content.startswith("\ufeff".encode())  # so Excel reads Hindi correctly
+    rows = list(csv.reader(io.StringIO(res.text.lstrip("\ufeff"))))
     assert rows[0][0] == "Student ID" and len(rows) - 1 == total["total"]
     assert client.get("/api/results/export.csv", headers=student(1)).status_code == 403
 
@@ -527,3 +528,35 @@ def test_practice_papers_can_be_repeated_and_are_never_recorded():
         db.commit()
     fresh = client.post("/api/attempts", headers=h, json={"paperId": pid})
     assert fresh.status_code == 200 and fresh.json()["attemptId"] != stale
+
+
+HINDI_Q = dict(text="पौधे भोजन कैसे बनाते हैं?", keywords=["प्रकाश", "पानी", "पत्तियाँ"],
+               acceptedAnswers=["पौधे सूर्य के प्रकाश और पानी से अपनी पत्तियों में भोजन बनाते हैं"], language="hi")
+
+
+def test_hindi_answers_are_graded_in_hindi():
+    right = evaluate_answer(HINDI_Q, "पौधे सूर्य के प्रकाश, पानी और हवा से पत्तियाँ में भोजन बनाते हैं क्योंकि उनमें हरा रंग होता है।")
+    assert right["status"] == "correct" and right["feedback"].startswith("बहुत अच्छा")
+    assert evaluate_answer(HINDI_Q, "प्रकाश पानी पत्तियाँ भोजन सूर्य हवा जड़ तना फूल")["status"] != "correct"  # a word list
+    assert evaluate_answer(HINDI_Q, "पौधों को पानी चाहिए और वे बढ़ते हैं")["matchedKeywords"] == ["पानी"]  # ends in a vowel sign
+    assert evaluate_answer(HINDI_Q, "यह किताब प्रकाशित हो चुकी है और पढ़ने में अच्छी है")["matchedKeywords"] == []  # not inside प्रकाशित
+    assert evaluate_answer(HINDI_Q, "")["feedback"].startswith("कोई उत्तर नहीं")
+
+
+def test_hindi_follow_ups_and_paper_language(monkeypatch):
+    from app.grading import SAY, evaluate_answer_llm, safe_follow_up
+    from app import grading
+    said = "पौधे पानी से भोजन बनाते हैं"
+    assert safe_follow_up(HINDI_Q, said, "प्रकाश की क्या भूमिका है?") == SAY["hi"]["follow_up"]  # leaks प्रकाश
+    assert safe_follow_up(HINDI_Q, said, "ऐसा क्यों होता है?") == "ऐसा क्यों होता है?"
+    sent = {}
+    monkeypatch.setattr(grading.settings, "gemini_api_key", "x")
+    monkeypatch.setattr(grading.requests, "post", lambda url, **kw: sent.update(kw) or (_ for _ in ()).throw(RuntimeError()))
+    assert evaluate_answer_llm(HINDI_Q, said) is None
+    assert "This exam is in Hindi" in sent["json"]["systemInstruction"]["parts"][0]["text"]
+    ok = client.post("/api/papers", headers=ADMIN, json=dict(title="हिंदी", gradeLevel="All Grades", language="hi", questions=[HINDI_Q]))
+    assert ok.status_code == 200 and ok.json()["language"] == "hi"
+    assert client.post("/api/papers", headers=ADMIN, json=dict(title="F", gradeLevel="All Grades", language="fr", questions=[HINDI_Q])).status_code == 422
+    h = student(14)
+    a = client.post("/api/attempts", headers=h, json={"paperId": ok.json()["id"]}).json()["attemptId"]
+    assert grade(h, a, 0, "पौधों को पानी चाहिए और वे बढ़ते हैं").json()["feedback"].startswith("आंशिक रूप से सही")

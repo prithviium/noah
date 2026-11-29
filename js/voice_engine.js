@@ -73,7 +73,8 @@ class VoiceEngine {
     prepare(texts) {
         if (!this._kokoro) return;
         for (const text of texts) {
-            if (!text || this._clips.has(text)) continue;
+            // Kokoro's voices here are English: Hindi lines use the browser's Hindi voice.
+            if (!text || this._clips.has(text) || VoiceEngine.isHindi(text)) continue;
             const clip = { id: ++this._clipSeq, text, audio: null, rate: 0, waiters: [] };
             this._clips.set(text, clip);
             this._kokoro.postMessage({ type: 'speak', id: clip.id, text });
@@ -158,6 +159,21 @@ class VoiceEngine {
         this.recognition.lang = 'en-US';
     }
 
+    // The exam's language: what the mic listens for. 'hi-IN' for Hindi papers,
+    // 'en-US' otherwise (and again once the exam closes).
+    setLanguage(locale) {
+        if (this.recognition) this.recognition.lang = locale;
+    }
+
+    static isHindi(text) {
+        return /[\u0900-\u097F]/.test(text || '');
+    }
+
+    // A voice that can read Hindi, looked up when needed: voices load late.
+    _hindiVoice() {
+        return (this.synth ? this.synth.getVoices() : []).find(v => v.lang.replace('_', '-').toLowerCase().startsWith('hi')) || null;
+    }
+
     speak(text, onEndCallback, onStartCallback) {
         this.stopSpeaking();
         const clip = this._clips && this._clips.get(text);
@@ -176,9 +192,19 @@ class VoiceEngine {
 
         this.stopSpeaking();
 
-        // Standardize Ultron opening if applicable
         const utterance = new SpeechSynthesisUtterance(text);
-        if (this.selectedVoice) {
+        if (VoiceEngine.isHindi(text)) {
+            const hindi = this._hindiVoice();
+            if (!hindi) {
+                // An English voice can't read Devanagari, and some browsers never
+                // fire onend for it, which would stall the exam: skip it instead.
+                if (this.onMissingVoice) this.onMissingVoice();
+                if (onEndCallback) setTimeout(onEndCallback, 0);
+                return;
+            }
+            utterance.voice = hindi;
+            utterance.lang = hindi.lang;
+        } else if (this.selectedVoice) {
             utterance.voice = this.selectedVoice;
         }
         utterance.pitch = this.pitch;
