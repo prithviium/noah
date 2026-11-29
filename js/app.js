@@ -617,6 +617,9 @@ class AppController {
                 const customTitle = document.getElementById('parsedPaperTitleInput').value.trim();
                 const customGrade = document.getElementById('parsedPaperGradeSelect').value;
                 const customSubject = document.getElementById('parsedPaperSubjectSelect').value;
+                const limit = document.getElementById('parsedPaperTimeLimit').value;
+                // datetime-local is the teacher's local time; the server stores UTC.
+                const utc = id => { const v = document.getElementById(id).value; return v ? new Date(v).toISOString() : null; };
 
                 const finalPaper = {
                     subjectId: customSubject,
@@ -624,6 +627,9 @@ class AppController {
                     gradeLevel: customGrade,
                     active: true,
                     durationMinutes: 10,
+                    timeLimitMinutes: limit ? Number(limit) : null,
+                    opensAt: utc('parsedPaperOpensAt'),
+                    closesAt: utc('parsedPaperClosesAt'),
                     questions: this.pendingParsedPaper.questions
                 };
 
@@ -632,6 +638,7 @@ class AppController {
                     alert(`Paper "${finalPaper.title}" (${finalPaper.questions.length} questions) published to ${customGrade} students successfully!`);
 
                     document.getElementById('extractedQuestionsPreviewContainer').classList.add('hidden');
+                    ['parsedPaperTimeLimit', 'parsedPaperOpensAt', 'parsedPaperClosesAt'].forEach(id => { document.getElementById(id).value = ''; });
                     this.pendingParsedPaper = null;
                     fileInput.value = '';
 
@@ -770,19 +777,26 @@ class AppController {
                 `;
                 return;
             }
+            const now = Date.now();
             studentPapersList.innerHTML = shown.map(paper => {
                 const locked = attempted.has(paper.id) && !approved.has(paper.id);
                 const retake = attempted.has(paper.id) && approved.has(paper.id);
+                const notYet = paper.opensAt && new Date(paper.opensAt) > now;
+                const closed = paper.closesAt && new Date(paper.closesAt) <= now;
+                const minutes = paper.timeLimitMinutes || paper.questionCount * 3;
+                const openNote = notYet ? `Opens ${this.when(paper.opensAt)}` : closed ? 'Closed' : paper.closesAt ? `Closes ${this.when(paper.closesAt)}` : '';
                 return `
                 <div data-reveal class="rule-row grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-6 py-5">
                     <div class="min-w-0">
                         <p class="text-lg leading-snug">${this.esc(paper.title)}</p>
-                        <p class="mt-1 text-xs text-muted">${this.esc(paper.gradeLevel)} · ${paper.questionCount} oral questions
-                            ${locked ? '<span class="pill ml-2">Attempted</span>' : ''}${retake ? '<span class="pill pill-ok ml-2">Retake approved</span>' : ''}</p>
+                        <p class="mt-1 text-xs text-muted">${this.esc(paper.gradeLevel)} · ${paper.questionCount} oral questions · ${minutes} min
+                            ${openNote ? `<span class="pill ml-2">${this.esc(openNote)}</span>` : ''}${locked ? '<span class="pill ml-2">Attempted</span>' : ''}${retake ? '<span class="pill pill-ok ml-2">Retake approved</span>' : ''}</p>
                         ${locked ? '<p class="mt-1 text-xs text-muted">Your teacher must approve another attempt.</p>' : ''}
                     </div>
                     ${locked
                         ? '<button type="button" disabled class="btn btn-outline btn-sm">Attempted</button>'
+                        : notYet || closed
+                        ? `<button type="button" disabled class="btn btn-outline btn-sm">${notYet ? 'Not open yet' : 'Closed'}</button>`
                         : `<button type="button" data-start-paper="${this.esc(paper.id)}" class="btn btn-primary btn-sm">${retake ? 'Retake exam' : 'Start exam'}</button>`}
                 </div>`;
             }).join('');
@@ -1093,6 +1107,7 @@ class AppController {
             gradeLevel: currentUser.gradeLevel || 'Class 5',
             selectedPaper: paper,
             attemptId: attempt.attemptId,
+            examEndsAt: Date.now() + attempt.secondsLeft * 1000,
             fullscreenRequired: gotFullscreen
         });
 
@@ -1156,7 +1171,8 @@ class AppController {
         this.clearAnswerTimers();
 
         document.getElementById('kioskPaperTitle').innerText = paper.title;
-        document.getElementById('kioskQuestionCounter').innerText = `Question ${qIndex + 1} of ${paper.questions.length}`;
+        const minutesLeft = Math.max(1, Math.ceil((s.examEndsAt - Date.now()) / 60000));
+        document.getElementById('kioskQuestionCounter').innerText = `Question ${qIndex + 1} of ${paper.questions.length} · ${minutesLeft} min left`;
         const pct = (qIndex + 1) / paper.questions.length;
         // Animates via transform (compositor-only) instead of width, which
         // would trigger layout/paint on every frame alongside the particle canvas.
@@ -1568,6 +1584,7 @@ class AppController {
             window.dataStore.getAudit()
         ]);
         this.renderActivity(audit);
+        this.renderTeachers();
         this.renderAnalyticsPicker(papers);
         window.dataStore.getResultsTotal().then(({ total, shown }) => {
             const note = document.getElementById('resultsTruncatedNotice');
@@ -1601,7 +1618,8 @@ class AppController {
             } else {
                 papersTbody.innerHTML = papers.map(p => `
                     <tr class="border-b border-line transition hover:bg-sunken">
-                        <td data-label="Title" class="py-4 pr-4">${this.esc(p.title)}</td>
+                        <td data-label="Title" class="py-4 pr-4">${this.esc(p.title)}
+                            <span class="block text-xs text-muted">${p.timeLimitMinutes || p.questions.length * 3} min${p.opensAt ? ` · opens ${this.esc(this.when(p.opensAt))}` : ''}${p.closesAt ? ` · closes ${this.esc(this.when(p.closesAt))}` : ''}</span></td>
                         <td data-label="Subject" class="py-4 pr-4 text-muted">${this.esc(subjectsById[p.subjectId] || '—')}</td>
                         <td data-label="Grade" class="py-4 pr-4 text-muted">${this.esc(p.gradeLevel)}</td>
                         <td data-label="Questions" class="num py-4 pr-4 text-muted">${p.questions.length}</td>
@@ -1717,6 +1735,30 @@ class AppController {
                         </tr>`).join('')}</tbody>
                 </table>
             </div>`;
+    }
+
+    // The owner's teacher accounts. Anyone else gets a hidden panel (the API refuses them anyway).
+    async renderTeachers() {
+        const panel = document.getElementById('teachersPanel');
+        const owner = window.authManager.isOwner();
+        panel.classList.toggle('hidden', !owner);
+        if (!owner) return;
+        const list = document.getElementById('teacherList');
+        try {
+            const teachers = await window.dataStore.getTeachers();
+            list.innerHTML = teachers.length
+                ? teachers.map(t => `
+                    <div class="rule-row flex items-center justify-between gap-4 py-3">
+                        <div class="min-w-0">
+                            <p class="truncate">${this.esc(t.name)}</p>
+                            <p class="truncate text-xs text-muted">${this.esc(t.email)}</p>
+                        </div>
+                        <button type="button" data-remove-teacher="${this.esc(t.id)}" data-teacher-name="${this.esc(t.name)}" class="btn btn-danger btn-sm">Remove</button>
+                    </div>`).join('')
+                : '<p class="rule-row py-3 text-sm text-muted">No teachers yet. Add one below.</p>';
+        } catch (err) {
+            list.innerHTML = `<p class="text-sm text-bad">Could not load teachers: ${this.esc(err.message)}</p>`;
+        }
     }
 
     renderActivity(audit) {
@@ -2094,6 +2136,37 @@ class AppController {
     }
 
     bindAdminEvents() {
+        const addTeacherForm = document.getElementById('addTeacherForm');
+        addTeacherForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            await this.withPending(addTeacherForm, 'Adding…', async () => {
+                try {
+                    await window.dataStore.addTeacher(
+                        document.getElementById('newTeacherName').value.trim(),
+                        document.getElementById('newTeacherEmail').value.trim(),
+                        document.getElementById('newTeacherPassword').value
+                    );
+                    addTeacherForm.reset();
+                    await this.renderTeachers();
+                    this.renderActivity(await window.dataStore.getAudit());
+                } catch (err) {
+                    alert(err.message || 'Could not add this teacher.');
+                }
+            });
+        });
+        document.getElementById('teacherList').addEventListener('click', async (e) => {
+            const btn = e.target.closest('[data-remove-teacher]');
+            if (!btn || !confirm(`Remove ${btn.dataset.teacherName}? They will be signed out at once and can no longer sign in.`)) return;
+            btn.disabled = true;
+            try {
+                await window.dataStore.removeTeacher(btn.dataset.removeTeacher);
+                await this.renderTeachers();
+                this.renderActivity(await window.dataStore.getAudit());
+            } catch (err) {
+                btn.disabled = false;
+                alert(err.message || 'Could not remove this teacher.');
+            }
+        });
         const analyticsSelect = document.getElementById('analyticsPaperSelect');
         if (analyticsSelect) analyticsSelect.addEventListener('change', () => this.loadAnalytics(analyticsSelect.value));
         const exportBtn = document.getElementById('exportResultsBtn');

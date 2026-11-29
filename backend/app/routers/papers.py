@@ -30,9 +30,16 @@ def _to_out(p: TestPaper, *, include_rubric: bool) -> PaperOut:
         gradeLevel=p.grade_level,
         active=p.active,
         durationMinutes=p.duration_minutes,
+        timeLimitMinutes=p.time_limit_minutes,
+        opensAt=_iso(p.opens_at),
+        closesAt=_iso(p.closes_at),
         questions=p.questions if include_rubric else [],
         questionCount=len(p.questions),
     )
+
+
+def _iso(dt):
+    return dt.strftime("%Y-%m-%dT%H:%M:%SZ") if dt else None
 
 
 def _student_can_see(paper: TestPaper, user: User) -> bool:
@@ -80,6 +87,9 @@ def create_paper(payload: PaperCreate, db: Session = Depends(get_db), _: Princip
         grade_level=payload.gradeLevel,
         active=payload.active,
         duration_minutes=payload.durationMinutes,
+        time_limit_minutes=payload.timeLimitMinutes,
+        opens_at=payload.opensAt,
+        closes_at=payload.closesAt,
         questions=[q.model_dump() for q in payload.questions],
     )
     db.add(paper)

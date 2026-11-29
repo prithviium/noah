@@ -136,6 +136,19 @@ class DataStore {
         return this._fetch('/audit');
     }
 
+    // --- Teachers (owner only) ---
+    getTeachers() {
+        return this._fetch('/teachers');
+    }
+
+    addTeacher(name, email, password) {
+        return this._fetch('/teachers', { method: 'POST', body: JSON.stringify({ name, email, password }) });
+    }
+
+    removeTeacher(id) {
+        return this._fetch(`/teachers/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    }
+
     getAnalytics(paperId) {
         return this._fetch(`/analytics/papers/${encodeURIComponent(paperId)}`);
     }

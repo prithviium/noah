@@ -53,8 +53,17 @@ def _own_attempt(db: Session, attempt_id: str, student: User) -> ExamAttempt:
 TIME_UP = "Time for this paper ran out, so it has been marked with the answers you gave. Ask your teacher if you need another attempt."
 
 
+def _limit_seconds(attempt: ExamAttempt) -> int:
+    return attempt.time_limit_seconds or attempt.question_count * SECONDS_PER_QUESTION
+
+
+def _seconds_left(attempt: ExamAttempt) -> int:
+    used = (datetime.utcnow() - attempt.created_at).total_seconds()
+    return max(0, int(_limit_seconds(attempt) - used))
+
+
 def _expired(attempt: ExamAttempt) -> bool:
-    return datetime.utcnow() > attempt.created_at + timedelta(seconds=attempt.question_count * SECONDS_PER_QUESTION)
+    return datetime.utcnow() > attempt.created_at + timedelta(seconds=_limit_seconds(attempt))
 
 
 @router.get("/mine", response_model=AttemptStatusOut)
@@ -96,7 +105,15 @@ def start_attempt(payload: AttemptStart, db: Session = Depends(get_db), student:
             finish_attempt(unfinished.id, db, student)
             raise HTTPException(status.HTTP_410_GONE, TIME_UP)
         if unfinished is not None:
-            return AttemptOut(attemptId=unfinished.id, questionCount=unfinished.question_count, questions=student_questions(paper))
+            return AttemptOut(attemptId=unfinished.id, questionCount=unfinished.question_count,
+                              questions=student_questions(paper), secondsLeft=_seconds_left(unfinished))
+
+        # The window only gates new sittings: one already under way runs to its own limit.
+        now = datetime.utcnow()
+        if paper.opens_at and now < paper.opens_at:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "This paper is not open yet.")
+        if paper.closes_at and now >= paper.closes_at:
+            raise HTTPException(status.HTTP_403_FORBIDDEN, "This paper has closed.")
 
         # One sitting per paper. A second one needs an admin's approval, which is
         # used up by starting it.
@@ -120,11 +137,13 @@ def start_attempt(payload: AttemptStart, db: Session = Depends(get_db), student:
             paper_title=paper.title,
             subject_id=paper.subject_id,
             question_count=len(paper.questions),
+            time_limit_seconds=paper.time_limit_minutes * 60 if paper.time_limit_minutes else None,
         )
         db.add(attempt)
         db.commit()
         db.refresh(attempt)
-    return AttemptOut(attemptId=attempt.id, questionCount=attempt.question_count, questions=student_questions(paper))
+    return AttemptOut(attemptId=attempt.id, questionCount=attempt.question_count,
+                      questions=student_questions(paper), secondsLeft=_seconds_left(attempt))
 
 
 @router.post("/{attempt_id}/questions/{question_index}/grade", response_model=GradeResult)

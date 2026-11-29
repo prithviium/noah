@@ -390,3 +390,35 @@ def test_simultaneous_wrong_passwords_cannot_all_slip_past_the_limit(monkeypatch
     with ThreadPoolExecutor(8) as pool:
         codes = list(pool.map(burst, range(8)))
     assert codes.count(401) <= 3 and set(codes) <= {401, 429}
+
+
+def test_paper_time_limit_and_opening_window():
+    from datetime import datetime, timedelta
+    from app.database import SessionLocal
+    from app.models import ExamAttempt
+    qs = [dict(text="q0", keywords=["cell"])]
+    iso = lambda d: d.strftime("%Y-%m-%dT%H:%M:%SZ")
+    now = datetime.utcnow()
+
+    def make(**extra):
+        r = client.post("/api/papers", headers=ADMIN, json=dict(title="Timed", gradeLevel="All Grades", questions=qs, **extra))
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    h = student(7)
+    later = make(opensAt=iso(now + timedelta(hours=1)))
+    assert later["opensAt"] == iso(now + timedelta(hours=1))
+    assert client.post("/api/attempts", headers=h, json={"paperId": later["id"]}).json()["detail"] == "This paper is not open yet."
+    closed = make(closesAt=iso(now - timedelta(minutes=1)))
+    assert client.post("/api/attempts", headers=h, json={"paperId": closed["id"]}).json()["detail"] == "This paper has closed."
+    bad = client.post("/api/papers", headers=ADMIN, json=dict(title="X", gradeLevel="All Grades", questions=qs,
+                                                             opensAt=iso(now), closesAt=iso(now - timedelta(hours=1))))
+    assert bad.status_code == 422
+
+    timed = make(timeLimitMinutes=2, closesAt=iso(now + timedelta(hours=1)))
+    started = client.post("/api/attempts", headers=h, json={"paperId": timed["id"]}).json()
+    assert 100 < started["secondsLeft"] <= 120  # the paper's 2 minutes, not 3 per question
+    with SessionLocal() as db:  # 3 minutes in: past the paper's limit though within the default
+        db.get(ExamAttempt, started["attemptId"]).created_at = datetime.utcnow() - timedelta(minutes=3)
+        db.commit()
+    assert grade(h, started["attemptId"], 0).status_code == 410

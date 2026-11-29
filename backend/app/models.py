@@ -71,7 +71,12 @@ class TestPaper(Base):
     title = Column(String, nullable=False)
     grade_level = Column(String, nullable=False)
     active = Column(Boolean, default=True)
-    duration_minutes = Column(Integer, default=10)
+    duration_minutes = Column(Integer, default=10)  # unused: the time limit is time_limit_minutes
+    # None = the default limit of 3 minutes per question.
+    time_limit_minutes = Column(Integer, nullable=True)
+    # When students may start it (UTC); None = no limit on that side.
+    opens_at = Column(DateTime, nullable=True)
+    closes_at = Column(DateTime, nullable=True)
     questions = Column(JSON, nullable=False, default=list)
     created_at = Column(DateTime, default=datetime.utcnow)
 
@@ -114,6 +119,7 @@ class ExamAttempt(Base):
     paper_title = Column(String, nullable=False)
     subject_id = Column(String, nullable=True)
     question_count = Column(Integer, nullable=False)
+    time_limit_seconds = Column(Integer, nullable=True)  # the paper's limit when the sitting began; None = 3 min per question
     result_id = Column(String, ForeignKey("results.id"), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 

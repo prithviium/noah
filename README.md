@@ -54,7 +54,7 @@ npm run build:css
 backend/venv/bin/uvicorn app.main:app --app-dir backend --reload --port 8000
 ```
 
-Open http://localhost:8000. Sign in as a student after creating an account, or as the owner with the passkey from `.env`. There is no screen for managing teachers yet: the owner adds them through the API (`POST /api/teachers` with `name`, `email` and `password`, using the owner's session token), and teachers then sign in with their own email and password.
+Open http://localhost:8000. Sign in as a student after creating an account, or as the owner with the passkey from `.env`. The owner adds and removes teachers in the Teachers panel at the bottom of the dashboard; teachers then sign in with their own email and password.
 
 ## Project layout
 
@@ -74,7 +74,7 @@ PRODUCT.md, DESIGN.md   product context and the design system
 1. The student starts a paper; the server creates an *attempt* that records the paper's title and question count, and only then sends the question text. Grading reads the rubric from the paper itself, and deleting a paper drops any attempts still in progress on it.
 2. For each question the browser sends the transcript; the server grades it against the stored rubric and records the result. Each question can be graded once per attempt.
 3. Finishing the attempt builds the final result from the stored grades. There is no endpoint for submitting a score.
-4. A sitting has a server-side time limit of 3 minutes per question. After that no more answers are accepted, and finishing scores any unanswered questions zero. A student who comes back to a sitting that has run out is told so, and the sitting is marked instead of resumed.
+4. A sitting has a server-side time limit: the paper's own limit if the teacher set one when publishing, otherwise 3 minutes per question. The exam screen shows the minutes left. A paper can also have opening and closing times; outside them no new sitting can start, but one already under way runs to its own limit. After that no more answers are accepted, and finishing scores any unanswered questions zero. A student who comes back to a sitting that has run out is told so, and the sitting is marked instead of resumed.
 5. The exam page reports leaving full screen, switching tabs and pasting. Teachers see these as an integrity log beside the result. They are flags to weigh, not penalties.
 
 ## Security notes

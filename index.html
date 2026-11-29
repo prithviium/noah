@@ -291,6 +291,22 @@
                             </div>
                         </div>
 
+                        <div class="grid gap-4 sm:grid-cols-3">
+                            <div class="min-w-0">
+                                <label for="parsedPaperTimeLimit" class="eyebrow mb-2 block">Time limit (minutes)</label>
+                                <input type="number" id="parsedPaperTimeLimit" min="1" max="600" inputmode="numeric" class="field" aria-describedby="parsedPaperTimeHint">
+                                <p id="parsedPaperTimeHint" class="mt-1 text-xs text-muted">Leave empty for 3 minutes per question.</p>
+                            </div>
+                            <div class="min-w-0">
+                                <label for="parsedPaperOpensAt" class="eyebrow mb-2 block">Opens (optional)</label>
+                                <input type="datetime-local" id="parsedPaperOpensAt" class="field">
+                            </div>
+                            <div class="min-w-0">
+                                <label for="parsedPaperClosesAt" class="eyebrow mb-2 block">Closes (optional)</label>
+                                <input type="datetime-local" id="parsedPaperClosesAt" class="field">
+                            </div>
+                        </div>
+
                         <div id="extractedQuestionsList" class="max-h-96 overflow-y-auto"></div>
 
                         <button type="button" id="publishParsedPaperBtn" class="btn btn-primary w-full">Publish paper to students</button>
@@ -364,6 +380,19 @@
             <section class="panel mt-6 p-6 sm:p-8">
                 <h3 class="mb-4 text-lg">Recent activity</h3>
                 <div id="auditList"><span class="sr-only">Loading…</span><div class="rule-row py-4"><span class="skel w-1/2" aria-hidden="true"></span><span class="skel w-1/4 mt-2" aria-hidden="true"></span></div><div class="rule-row py-4"><span class="skel w-1/2" aria-hidden="true"></span><span class="skel w-1/4 mt-2" aria-hidden="true"></span></div><div class="rule-row py-4"><span class="skel w-1/2" aria-hidden="true"></span><span class="skel w-1/4 mt-2" aria-hidden="true"></span></div></div>
+            </section>
+
+            <!-- Teacher accounts: shown only to the owner (passkey or Cognify admin) -->
+            <section id="teachersPanel" class="panel mt-6 hidden p-6 sm:p-8">
+                <h3 class="mb-1 text-lg">Teachers</h3>
+                <p class="mb-4 text-sm text-muted">Only you can see this. Each teacher signs in with their own email and password, and removing one signs them out at once.</p>
+                <div id="teacherList"></div>
+                <form id="addTeacherForm" class="mt-6 grid gap-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+                    <input type="text" id="newTeacherName" required maxlength="100" autocomplete="off" placeholder="Name" aria-label="Teacher name" class="field">
+                    <input type="email" id="newTeacherEmail" required autocomplete="off" placeholder="Email" aria-label="Teacher email" class="field">
+                    <input type="password" id="newTeacherPassword" required minlength="8" maxlength="72" autocomplete="new-password" placeholder="Password (8+ characters)" aria-label="Teacher password" class="field">
+                    <button type="submit" class="btn btn-primary">Add teacher</button>
+                </form>
             </section>
             </div>
 

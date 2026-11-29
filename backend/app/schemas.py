@@ -1,6 +1,7 @@
+from datetime import datetime, timezone
 from typing import Literal
 
-from pydantic import BaseModel, EmailStr, Field, field_validator
+from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
 
 
 # ---- Auth ----
@@ -124,7 +125,24 @@ class PaperCreate(BaseModel):
     gradeLevel: str = Field(min_length=1, max_length=40)
     active: bool = True
     durationMinutes: int = Field(default=10, ge=1, le=600)
+    timeLimitMinutes: int | None = Field(default=None, ge=1, le=600)
+    opensAt: datetime | None = None
+    closesAt: datetime | None = None
     questions: list[QuestionIn] = Field(max_length=200)
+
+    @field_validator("opensAt", "closesAt")
+    @classmethod
+    def _utc(cls, v: datetime | None) -> datetime | None:
+        # Stored as naive UTC, like every other time in the database.
+        if v is None or v.tzinfo is None:
+            return v
+        return v.astimezone(timezone.utc).replace(tzinfo=None)
+
+    @model_validator(mode="after")
+    def _window(self):
+        if self.opensAt and self.closesAt and self.closesAt <= self.opensAt:
+            raise ValueError("The closing time must be after the opening time")
+        return self
 
 
 class PaperOut(BaseModel):
@@ -134,6 +152,9 @@ class PaperOut(BaseModel):
     gradeLevel: str
     active: bool
     durationMinutes: int
+    timeLimitMinutes: int | None = None
+    opensAt: str | None = None  # ISO 8601 UTC
+    closesAt: str | None = None
     questions: list[dict]
     questionCount: int
 
@@ -185,6 +206,7 @@ class AttemptOut(BaseModel):
     attemptId: str
     questionCount: int
     questions: list[dict]  # student-safe fields only
+    secondsLeft: int
 
 
 class AttemptGradeRequest(BaseModel):
