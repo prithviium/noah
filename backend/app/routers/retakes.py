@@ -50,6 +50,8 @@ def approve_retake(user_id: str, paper_id: str, db: Session = Depends(get_db), a
 @router.delete("/{user_id}/{paper_id}", status_code=status.HTTP_204_NO_CONTENT)
 def revoke_retake(user_id: str, paper_id: str, db: Session = Depends(get_db), admin: Principal = Depends(require_admin)):
     student = _student(db, user_id)
-    db.query(RetakeApproval).filter(RetakeApproval.student_user_id == user_id, RetakeApproval.paper_id == paper_id).delete()
-    audit.record(db, admin, "revoked a retake", f"{student.student_name} ({student.student_id}), paper {paper_id}")
-    db.commit()
+    removed = db.query(RetakeApproval).filter(RetakeApproval.student_user_id == user_id, RetakeApproval.paper_id == paper_id).delete()
+    if removed:
+        sat = db.query(ExamAttempt).filter(ExamAttempt.student_user_id == user_id, ExamAttempt.paper_id == paper_id).first()
+        audit.record(db, admin, "revoked a retake", f"{student.student_name} ({student.student_id}), {sat.paper_title if sat else paper_id}")
+        db.commit()

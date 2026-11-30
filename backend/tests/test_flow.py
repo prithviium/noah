@@ -530,6 +530,19 @@ def test_practice_papers_can_be_repeated_and_are_never_recorded():
     assert fresh.status_code == 200 and fresh.json()["attemptId"] != stale
 
 
+def test_revoking_a_retake_is_audited_once_with_the_paper_title():
+    h = student(15)
+    pid = cell_paper()
+    assert client.post("/api/attempts", headers=h, json={"paperId": pid}).status_code == 200
+    me = next(s for s in client.get("/api/results/students", headers=ADMIN).json() if s["studentId"] == "15")
+    url = f"/api/retakes/{me['userId']}/{pid}"
+    assert client.post(url, headers=ADMIN).status_code == 204
+    assert client.delete(url, headers=ADMIN).status_code == 204
+    assert client.delete(url, headers=ADMIN).status_code == 204  # nothing left to revoke
+    revoked = [e for e in client.get("/api/audit", headers=ADMIN).json() if e["action"] == "revoked a retake" and "(15)" in e["target"]]
+    assert len(revoked) == 1 and client.get(f"/api/papers/{pid}", headers=ADMIN).json()["title"] in revoked[0]["target"]
+
+
 HINDI_Q = dict(text="पौधे भोजन कैसे बनाते हैं?", keywords=["प्रकाश", "पानी", "पत्तियाँ"],
                acceptedAnswers=["पौधे सूर्य के प्रकाश और पानी से अपनी पत्तियों में भोजन बनाते हैं"], language="hi")
 

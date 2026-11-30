@@ -88,7 +88,6 @@ class AppController {
     async startUp() {
         this.bindActionButtons();
         this.bindNavigationEvents();
-        this.bindMobileNavToggle();
         this.bindAuthEvents();
         this.bindWidgetEvents();
         this.bindExamEvents();
@@ -293,48 +292,6 @@ class AppController {
                     this.switchView(target);
                 }
             });
-        });
-    }
-
-    bindMobileNavToggle() {
-        const toggleBtn = document.getElementById('mobileNavToggleBtn');
-        const menu = document.getElementById('mobileNavMenu');
-        if (!toggleBtn || !menu) return;
-
-        const closeMenu = () => {
-            menu.classList.add('hidden');
-            toggleBtn.setAttribute('aria-expanded', 'false');
-        };
-
-        toggleBtn.addEventListener('click', () => {
-            const isOpen = !menu.classList.contains('hidden');
-            menu.classList.toggle('hidden', isOpen);
-            toggleBtn.setAttribute('aria-expanded', String(!isOpen));
-        });
-
-        // Each mobile item already gets its nav behavior from the
-        // [data-view-target] listener bound in bindNavigationEvents() above;
-        // this just closes the menu afterward so it doesn't stay open across
-        // a view switch.
-        menu.querySelectorAll('[data-view-target]').forEach(btn => {
-            btn.addEventListener('click', closeMenu);
-        });
-
-        // Escape closes the menu and returns focus to the toggle button
-        // (a keyboard user who opened it via Enter/Space shouldn't lose
-        // their place in the page).
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape' && !menu.classList.contains('hidden')) {
-                closeMenu();
-                toggleBtn.focus();
-            }
-        });
-
-        // Clicking anywhere outside the menu/toggle closes it, matching the
-        // disclosure pattern users expect from a mobile nav.
-        document.addEventListener('click', (e) => {
-            if (menu.classList.contains('hidden')) return;
-            if (!menu.contains(e.target) && !toggleBtn.contains(e.target)) closeMenu();
         });
     }
 

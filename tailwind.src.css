@@ -222,7 +222,7 @@
         mask-composite: exclude;
     }
 
-    /* The header bar: clear glass, lit lower edge. */
+    /* The exam kiosk's top bar: clear glass, lit lower edge. */
     .glass-bar {
         border-width: 0 0 1px 0;
         box-shadow:
@@ -556,27 +556,6 @@
     .insight-word { animation: none; opacity: 1; }
 }
 
-/* Mobile menu button: the three bars morph into a cross, and the menu's links
-   rise in one after another. Transform and opacity only. */
-.burger-top, .burger-mid, .burger-bot {
-    transform-box: fill-box;
-    transform-origin: center;
-    transition: transform 0.4s var(--ease-spring), opacity 0.2s ease;
-}
-#mobileNavToggleBtn[aria-expanded="true"] .burger-top { transform: translateY(5px) rotate(45deg); }
-#mobileNavToggleBtn[aria-expanded="true"] .burger-bot { transform: translateY(-5px) rotate(-45deg); }
-#mobileNavToggleBtn[aria-expanded="true"] .burger-mid { transform: scaleX(0); opacity: 0; }
-#mobileNavMenu:not(.hidden) { animation: menu-in 0.35s var(--ease-spring) both; }
-#mobileNavMenu:not(.hidden) > * { animation: menu-item-in 0.45s var(--ease-spring) both; }
-#mobileNavMenu:not(.hidden) > :nth-child(1) { animation-delay: 0.05s; }
-#mobileNavMenu:not(.hidden) > :nth-child(2) { animation-delay: 0.11s; }
-#mobileNavMenu:not(.hidden) > :nth-child(3) { animation-delay: 0.17s; }
-@keyframes menu-in { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: none; } }
-@keyframes menu-item-in { from { opacity: 0; transform: translateY(-10px); } to { opacity: 1; transform: none; } }
-@media (prefers-reduced-motion: reduce) {
-    .burger-top, .burger-mid, .burger-bot { transition: none; }
-    #mobileNavMenu:not(.hidden), #mobileNavMenu:not(.hidden) > * { animation: none; }
-}
 
 /* Loading screen. The page's own CSS is render-blocking, so this is on screen
    from the first paint. If scripting never runs, the fail-safe animation below
@@ -663,7 +642,6 @@
 
 /* Embedded in the Cognify site (?embed=student|admin): the host site supplies
    the header, and each role lives on its own page there. */
-html[data-embed] header.glass-bar { display: none; }
 html[data-embed="student"] #view-landing [data-view-target="staff-dashboard"],
 html[data-embed="admin"] #view-landing [data-view-target="student-kiosk"] { display: none; }
 
