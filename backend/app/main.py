@@ -115,5 +115,9 @@ if ROOT_DIR.joinpath("index.html").exists():
     def stylesheet():
         return FileResponse(ROOT_DIR / "tailwind.css")
 
+    @app.api_route("/apple-touch-icon.png", methods=["GET", "HEAD"], include_in_schema=False)
+    def touch_icon():
+        return FileResponse(ROOT_DIR / "apple-touch-icon.png")
+
     app.mount("/js", StaticFiles(directory=str(ROOT_DIR / "js")), name="js")
     app.mount("/fonts", StaticFiles(directory=str(ROOT_DIR / "fonts")), name="fonts")
