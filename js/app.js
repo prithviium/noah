@@ -1854,16 +1854,16 @@ class AppController {
             <p class="mb-4 text-sm text-muted">${this.esc(d.sittings)} finished ${d.sittings === 1 ? 'sitting' : 'sittings'} · class average <span class="text-ink">${this.esc(d.averagePercent ?? 0)}%</span>.
                 Teacher-adjusted grades are included.</p>
             <div class="relative overflow-x-auto">
-                <table class="w-full table-fixed text-left text-sm md:min-w-[640px]">
+                <table class="w-full table-fixed text-left text-sm min-w-[720px]">
                     <thead><tr class="border-b border-line">
                         <th class="eyebrow w-[42%] whitespace-nowrap py-3 pr-4">Question</th><th class="eyebrow w-[20%] whitespace-nowrap py-3 pr-4">Topic</th>
-                        <th class="eyebrow w-[22%] whitespace-nowrap py-3 pr-4">Average</th><th class="eyebrow w-[16%] whitespace-nowrap py-3 pr-4">Right / Part / Wrong</th>
+                        <th class="eyebrow w-[22%] whitespace-nowrap py-3 pr-4">Average</th><th class="eyebrow w-[16%] py-3 pr-4">Right / Part / Wrong</th>
                     </tr></thead>
                     <tbody>${d.questions.map(q => `
                         <tr class="border-b border-line align-top">
                             <td class="max-w-[28rem] py-3 pr-4"><span class="num text-muted">${q.index + 1}.</span> ${this.esc(q.text ?? 'Question text not recorded')}</td>
                             <td class="py-3 pr-4 text-xs text-muted">${this.esc(q.topicTag)}</td>
-                            <td class="num whitespace-nowrap py-3 pr-4">${q.answers ? `${bar(q.averagePercent)} ${this.esc(q.averagePercent)}%` : '<span class="text-muted">—</span>'}
+                            <td class="num py-3 pr-4">${q.answers ? `<span class="whitespace-nowrap">${bar(q.averagePercent)} ${this.esc(q.averagePercent)}%</span>` : '<span class="text-muted">—</span>'}
                                 ${q.answers >= 3 && q.averagePercent < 50 ? '<span class="pill pill-accent ml-1">Low scores</span>' : ''}</td>
                             <td class="num whitespace-nowrap py-3 pr-4 text-muted">${this.esc(q.correct)} / ${this.esc(q.partial)} / ${this.esc(q.incorrect)}${q.timedOut ? ` · ${this.esc(q.timedOut)} timed out` : ''}</td>
                         </tr>`).join('')}</tbody>
@@ -1877,7 +1877,7 @@ class AppController {
         const bar = pct => `<span class="inline-block h-1.5 w-24 overflow-hidden rounded-full bg-line align-middle"><span class="block h-full" style="width:${pct}%;background:${this.scoreColor(pct)}"></span></span>`;
         return `
             <div class="relative overflow-x-auto">
-                <table class="w-full table-fixed text-left text-sm md:min-w-[520px]">
+                <table class="w-full table-fixed text-left text-sm min-w-[520px]">
                     <thead><tr class="border-b border-line">
                         <th class="eyebrow w-[8%] whitespace-nowrap py-3 pr-4">Rank</th><th class="eyebrow w-[34%] whitespace-nowrap py-3 pr-4">Topic</th>
                         <th class="eyebrow w-[42%] whitespace-nowrap py-3 pr-4">Average</th><th class="eyebrow w-[16%] whitespace-nowrap py-3 pr-4">Answers</th>
