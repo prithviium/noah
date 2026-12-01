@@ -1,6 +1,5 @@
 import secrets
 import uuid
-from datetime import datetime
 
 import requests
 
@@ -12,7 +11,7 @@ from sqlalchemy.orm import Session
 from app.config import settings
 from app.database import get_db
 from app.deps import get_current_principal, require_student, Principal
-from app.models import Teacher, User
+from app.models import Teacher, User, utcnow
 from app import ratelimit
 from app.schemas import (
     AdminLoginRequest, AuthConfig, CognifyLoginRequest, AvatarIn, LoginRequest, PasswordChange, StudentSignupRequest, TeacherLoginRequest,
@@ -89,7 +88,7 @@ def signup(payload: StudentSignupRequest, request: Request, db: Session = Depend
         student_name=payload.student_name,
         student_id=payload.student_id,
         grade_level=payload.grade_level,
-        consent_at=datetime.utcnow(),
+        consent_at=utcnow(),
     )
     db.add(user)
     # Counted in the same commit as the new account.

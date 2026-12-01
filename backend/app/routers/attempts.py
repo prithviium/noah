@@ -1,5 +1,5 @@
 import threading
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import func
@@ -11,7 +11,7 @@ from app.config import settings
 from app.database import get_db
 from app.deps import require_student
 from app.grading import evaluate_answer, evaluate_answer_llm, safe_follow_up, say
-from app.models import AttemptAnswer, AttemptEvent, ExamAttempt, Result, RetakeApproval, TestPaper, User
+from app.models import AttemptAnswer, AttemptEvent, ExamAttempt, Result, RetakeApproval, TestPaper, User, utcnow
 from app.routers.papers import student_questions
 from app.routers.results import summarize, to_out
 from app.schemas import AttemptEventIn, AttemptGradeRequest, AttemptOut, FollowUpRequest, AttemptStart, AttemptStatusOut, GradeResult, ResultOut
@@ -60,7 +60,7 @@ def _limit_seconds(attempt: ExamAttempt) -> int:
 
 
 def _seconds_left(attempt: ExamAttempt) -> int:
-    used = (datetime.utcnow() - attempt.created_at).total_seconds()
+    used = (utcnow() - attempt.created_at).total_seconds()
     return max(0, int(_limit_seconds(attempt) - used))
 
 
@@ -69,7 +69,7 @@ def _done(attempt: ExamAttempt) -> bool:
 
 
 def _expired(attempt: ExamAttempt) -> bool:
-    return datetime.utcnow() > attempt.created_at + timedelta(seconds=_limit_seconds(attempt))
+    return utcnow() > attempt.created_at + timedelta(seconds=_limit_seconds(attempt))
 
 
 @router.get("/mine", response_model=AttemptStatusOut)
@@ -119,7 +119,7 @@ def start_attempt(payload: AttemptStart, db: Session = Depends(get_db), student:
                               questions=student_questions(paper), secondsLeft=_seconds_left(unfinished))
 
         # The window only gates new sittings: one already under way runs to its own limit.
-        now = datetime.utcnow()
+        now = utcnow()
         if paper.opens_at and now < paper.opens_at:
             raise HTTPException(status.HTTP_403_FORBIDDEN, "This paper is not open yet.")
         if paper.closes_at and now >= paper.closes_at:
@@ -357,7 +357,7 @@ def finish_attempt(attempt_id: str, db: Session = Depends(get_db), student: User
         grade_level=student.grade_level,
         subject_id=attempt.subject_id,
         test_title=attempt.paper_title,
-        date=datetime.utcnow().strftime("%Y-%m-%d %H:%M"),
+        date=utcnow().strftime("%Y-%m-%d %H:%M"),
         max_score=100,
         pronunciation_note=note,
         **summarize(answers),
@@ -365,7 +365,7 @@ def finish_attempt(attempt_id: str, db: Session = Depends(get_db), student: User
     if attempt.practice:
         # Shown to the student, never stored: no Result row, so practice stays
         # out of results, exports, analytics and the paper lock.
-        attempt.finished_at = attempt.finished_at or datetime.utcnow()
+        attempt.finished_at = attempt.finished_at or utcnow()
         db.commit()
         result.id, result.created_at = attempt.id, attempt.finished_at
         return to_out(result).model_copy(update={"practice": True})

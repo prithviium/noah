@@ -17,7 +17,7 @@ from sqlalchemy import and_, delete, func, select
 from sqlalchemy.orm import Session
 
 from app.config import settings
-from app.models import RateLimitEvent
+from app.models import RateLimitEvent, utcnow
 
 # Rows older than this are useless to every limit below (the longest window
 # is one hour) and are swept out occasionally as new events are written.
@@ -51,7 +51,7 @@ def client_ip(request: Request) -> str:
 
 
 def _window_start(window_seconds: int) -> datetime:
-    return datetime.utcnow() - timedelta(seconds=window_seconds)
+    return utcnow() - timedelta(seconds=window_seconds)
 
 
 def _too_many(retry_after: int) -> HTTPException:
@@ -83,7 +83,7 @@ def check(db: Session, key: str, limit: int, window_seconds: int) -> None:
         .order_by(RateLimitEvent.created_at.desc())
         .offset(limit - 1).limit(1)
     )
-    retry = window_seconds - int((datetime.utcnow() - pivot).total_seconds()) if pivot else window_seconds
+    retry = window_seconds - int((utcnow() - pivot).total_seconds()) if pivot else window_seconds
     raise _too_many(retry)
 
 
@@ -91,7 +91,7 @@ def check_many(db: Session, specs: list[tuple[str, int, int]]) -> None:
     """check() for several (key, limit, window_seconds) at once in a single
     query: login makes three of these, and each separate query is a full
     round trip to the database. Raises for the first spec over its limit."""
-    now = datetime.utcnow()
+    now = utcnow()
     counts = [
         func.count().filter(and_(RateLimitEvent.key == key, RateLimitEvent.created_at >= now - timedelta(seconds=window)))
         for key, _limit, window in specs
@@ -125,14 +125,14 @@ def record_many(db: Session, keys: list[str], clear: list[str] | None = None) ->
     if clear:
         db.execute(delete(RateLimitEvent).where(RateLimitEvent.key.in_(clear)))
     if random.random() < 0.02:
-        db.execute(delete(RateLimitEvent).where(RateLimitEvent.created_at < datetime.utcnow() - _KEEP))
+        db.execute(delete(RateLimitEvent).where(RateLimitEvent.created_at < utcnow() - _KEEP))
     db.commit()
 
 
 def record(db: Session, key: str) -> None:
     db.add(RateLimitEvent(key=key))
     if random.random() < 0.02:
-        db.execute(delete(RateLimitEvent).where(RateLimitEvent.created_at < datetime.utcnow() - _KEEP))
+        db.execute(delete(RateLimitEvent).where(RateLimitEvent.created_at < utcnow() - _KEEP))
     db.commit()
 
 

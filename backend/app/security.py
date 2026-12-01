@@ -1,6 +1,8 @@
 import hashlib
 import hmac
-from datetime import datetime, timedelta
+from datetime import timedelta
+
+from app.models import utcnow
 
 import jwt
 from passlib.context import CryptContext
@@ -32,7 +34,7 @@ def passkey_fingerprint() -> str:
 
 def create_access_token(subject: str, role: str, actor: str = "") -> str:
     minutes = settings.admin_expire_minutes if role == "admin" else settings.jwt_expire_minutes
-    expire = datetime.utcnow() + timedelta(minutes=minutes)
+    expire = utcnow() + timedelta(minutes=minutes)
     payload = {"sub": subject, "role": role, "exp": expire}
     if actor:
         payload["act"] = actor  # who the audit log names

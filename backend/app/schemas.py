@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from typing import Literal
 
-from pydantic import BaseModel, EmailStr, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator, model_validator
 
 
 # ---- Auth ----
@@ -164,8 +164,7 @@ class PaperOut(BaseModel):
     questions: list[dict]
     questionCount: int
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # ---- Results ----
@@ -199,8 +198,7 @@ class ResultOut(BaseModel):
     # How many things the exam page flagged during the sitting (teachers only).
     integrityFlags: int = 0
 
-    class Config:
-        from_attributes = True
+    model_config = ConfigDict(from_attributes=True)
 
 
 # ---- Exam attempts ----

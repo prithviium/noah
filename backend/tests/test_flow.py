@@ -174,7 +174,8 @@ def test_clarity_note_comes_from_recogniser_confidence_not_retries():
 
 
 def test_expired_attempt_stops_grading_and_finishes_with_blanks_scored_zero():
-    from datetime import datetime, timedelta
+    from datetime import timedelta
+    from app.models import utcnow
     from app.database import SessionLocal
     from app.models import ExamAttempt
 
@@ -184,7 +185,7 @@ def test_expired_attempt_stops_grading_and_finishes_with_blanks_scored_zero():
     assert client.post(f"/api/attempts/{a}/finish", headers=h).status_code == 400  # not out of time yet
 
     with SessionLocal() as db:  # pretend the sitting began two hours ago
-        db.get(ExamAttempt, a).created_at = datetime.utcnow() - timedelta(hours=2)
+        db.get(ExamAttempt, a).created_at = utcnow() - timedelta(hours=2)
         db.commit()
     assert grade(h, a, 1).status_code == 410
     result = client.post(f"/api/attempts/{a}/finish", headers=h).json()
@@ -194,7 +195,8 @@ def test_expired_attempt_stops_grading_and_finishes_with_blanks_scored_zero():
 
 
 def test_an_expired_sitting_is_marked_not_resumed():
-    from datetime import datetime, timedelta
+    from datetime import timedelta
+    from app.models import utcnow
     from app.database import SessionLocal
     from app.models import ExamAttempt
 
@@ -202,7 +204,7 @@ def test_an_expired_sitting_is_marked_not_resumed():
     a = client.post("/api/attempts", headers=h, json={"paperId": pid}).json()["attemptId"]
     assert grade(h, a, 0).status_code == 200
     with SessionLocal() as db:
-        db.get(ExamAttempt, a).created_at = datetime.utcnow() - timedelta(hours=2)
+        db.get(ExamAttempt, a).created_at = utcnow() - timedelta(hours=2)
         db.commit()
     restart = client.post("/api/attempts", headers=h, json={"paperId": pid})
     assert restart.status_code == 410 and "ran out" in restart.json()["detail"]
@@ -394,12 +396,13 @@ def test_simultaneous_wrong_passwords_cannot_all_slip_past_the_limit(monkeypatch
 
 
 def test_paper_time_limit_and_opening_window():
-    from datetime import datetime, timedelta
+    from datetime import timedelta
+    from app.models import utcnow
     from app.database import SessionLocal
     from app.models import ExamAttempt
     qs = [dict(text="q0", keywords=["cell"])]
     iso = lambda d: d.strftime("%Y-%m-%dT%H:%M:%SZ")
-    now = datetime.utcnow()
+    now = utcnow()
 
     def make(**extra):
         r = client.post("/api/papers", headers=ADMIN, json=dict(title="Timed", gradeLevel="All Grades", questions=qs, **extra))
@@ -420,7 +423,7 @@ def test_paper_time_limit_and_opening_window():
     started = client.post("/api/attempts", headers=h, json={"paperId": timed["id"]}).json()
     assert 100 < started["secondsLeft"] <= 120  # the paper's 2 minutes, not 3 per question
     with SessionLocal() as db:  # 3 minutes in: past the paper's limit though within the default
-        db.get(ExamAttempt, started["attemptId"]).created_at = datetime.utcnow() - timedelta(minutes=3)
+        db.get(ExamAttempt, started["attemptId"]).created_at = utcnow() - timedelta(minutes=3)
         db.commit()
     assert grade(h, started["attemptId"], 0).status_code == 410
 
@@ -467,7 +470,8 @@ def test_follow_ups_are_only_for_questions_the_server_asked_one_on(monkeypatch):
 
 
 def test_no_follow_up_without_time_for_it_or_after_time_is_up():
-    from datetime import datetime, timedelta
+    from datetime import timedelta
+    from app.models import utcnow
     from app.database import SessionLocal
     from app.models import ExamAttempt
     h = student(10)
@@ -477,7 +481,7 @@ def test_no_follow_up_without_time_for_it_or_after_time_is_up():
     a = client.post("/api/attempts", headers=h2, json={"paperId": cell_paper()}).json()["attemptId"]
     assert grade(h2, a, 0, "the cell is the unit of life").json()["followUp"]
     with SessionLocal() as db:
-        db.get(ExamAttempt, a).created_at = datetime.utcnow() - timedelta(hours=2)
+        db.get(ExamAttempt, a).created_at = utcnow() - timedelta(hours=2)
         db.commit()
     assert follow_up(h2, a, 0, "the membrane and the nucleus").status_code == 410
 
@@ -499,7 +503,8 @@ def test_a_follow_up_never_carries_the_answer_key(monkeypatch):
 
 
 def test_practice_papers_can_be_repeated_and_are_never_recorded():
-    from datetime import datetime, timedelta
+    from datetime import timedelta
+    from app.models import utcnow
     from app.database import SessionLocal
     from app.models import ExamAttempt
     h = student(13)
@@ -524,7 +529,7 @@ def test_practice_papers_can_be_repeated_and_are_never_recorded():
     # An abandoned practice sitting that ran out of time just starts fresh.
     stale = client.post("/api/attempts", headers=h, json={"paperId": pid}).json()["attemptId"]
     with SessionLocal() as db:
-        db.get(ExamAttempt, stale).created_at = datetime.utcnow() - timedelta(hours=2)
+        db.get(ExamAttempt, stale).created_at = utcnow() - timedelta(hours=2)
         db.commit()
     fresh = client.post("/api/attempts", headers=h, json={"paperId": pid})
     assert fresh.status_code == 200 and fresh.json()["attemptId"] != stale

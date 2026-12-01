@@ -1,7 +1,6 @@
 import csv
 import io
 import secrets
-from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Response, status
 from sqlalchemy import func
@@ -10,7 +9,7 @@ from sqlalchemy.orm import Session
 from app import audit
 from app.database import get_db
 from app.deps import get_current_principal, require_admin, require_student, Principal
-from app.models import AttemptAnswer, AttemptEvent, ExamAttempt, Result, RetakeApproval, User
+from app.models import AttemptAnswer, AttemptEvent, ExamAttempt, Result, RetakeApproval, User, utcnow
 from app.schemas import AnswerOverride, AnswerReviewOut, AttemptEventOut, ResultOut, ResultsTotal, StudentOut, TemporaryPasswordOut
 from app.security import hash_password
 
@@ -209,7 +208,7 @@ def adjust_answer(
         raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Score cannot be more than {answer.max_score}")
     answer.override_score = payload.score
     answer.override_reason = payload.reason.strip()
-    answer.override_at = datetime.utcnow()
+    answer.override_at = utcnow()
     answer.override_by = principal.actor
     audit.record(db, principal, "adjusted a grade", f"{attempt.paper_title}, question {question_index + 1}, to {payload.score}/{answer.max_score}: {answer.override_reason}")
     result = db.get(Result, result_id)

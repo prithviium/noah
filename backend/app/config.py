@@ -2,7 +2,7 @@ import logging
 from pathlib import Path
 
 from pydantic import model_validator
-from pydantic_settings import BaseSettings
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
 log = logging.getLogger("noah.config")
 
@@ -69,10 +69,8 @@ class Settings(BaseSettings):
             log.warning("STUDENT_SIGNUP_CODE is not set: anyone can sign up as any class and read that class's papers")
         return self
 
-    class Config:
-        env_file = str(BACKEND_DIR / ".env")
-        # A blank line copied from .env.example (e.g. DATABASE_URL=) means "use the default", not "".
-        env_ignore_empty = True
+    # A blank line copied from .env.example (e.g. DATABASE_URL=) means "use the default", not "".
+    model_config = SettingsConfigDict(env_file=str(BACKEND_DIR / ".env"), env_ignore_empty=True)
 
 
 settings = Settings()

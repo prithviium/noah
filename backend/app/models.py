@@ -1,10 +1,15 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 
 from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Index, Integer, JSON, String, Text, UniqueConstraint, func
 from sqlalchemy.orm import relationship
 
 from app.database import Base
+
+
+def utcnow() -> datetime:
+    # naive UTC, to match the DB columns
+    return datetime.now(timezone.utc).replace(tzinfo=None)
 
 
 def gen_id() -> str:
@@ -27,7 +32,7 @@ class User(Base):
     student_name = Column(String, nullable=False)
     student_id = Column(String, nullable=False)
     grade_level = Column(String, nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=utcnow)
     # When the student accepted the privacy notice at signup. Null for accounts made before it existed.
     consent_at = Column(DateTime, nullable=True)
     # Set when a teacher issues a temporary password; cleared when the student picks their own.
@@ -48,7 +53,7 @@ class Teacher(Base):
     email = Column(String, nullable=False)
     name = Column(String, nullable=False)
     hashed_password = Column(String, nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=utcnow)
 
 
 class AuditLog(Base):
@@ -60,7 +65,7 @@ class AuditLog(Base):
     actor = Column(String, nullable=False)
     action = Column(String, nullable=False)
     target = Column(String, nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+    created_at = Column(DateTime, default=utcnow, index=True)
 
 
 class TestPaper(Base):
@@ -81,7 +86,7 @@ class TestPaper(Base):
     practice = Column(Boolean, nullable=True)
     language = Column(String, nullable=True)  # "hi" for a Hindi paper; None = English
     questions = Column(JSON, nullable=False, default=list)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=utcnow)
 
 
 class Result(Base):
@@ -103,7 +108,7 @@ class Result(Base):
     struggling_topics = Column(JSON, default=list)
     pronunciation_note = Column(String, nullable=True)
     status = Column(String, nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=utcnow)
 
     student = relationship("User", back_populates="results")
 
@@ -127,7 +132,7 @@ class ExamAttempt(Base):
     # A practice sitting ends without a Result row, so this marks it finished.
     finished_at = Column(DateTime, nullable=True)
     result_id = Column(String, ForeignKey("results.id"), nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=utcnow)
 
     answers = relationship("AttemptAnswer", back_populates="attempt", cascade="all, delete-orphan")
     events = relationship("AttemptEvent", cascade="all, delete-orphan")
@@ -143,7 +148,7 @@ class RetakeApproval(Base):
     id = Column(String, primary_key=True, default=gen_id)
     student_user_id = Column(String, ForeignKey("users.id"), nullable=False, index=True)
     paper_id = Column(String, nullable=False)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=utcnow)
 
 
 class AttemptAnswer(Base):
@@ -204,7 +209,7 @@ class AttemptEvent(Base):
     attempt_id = Column(String, ForeignKey("exam_attempts.id"), nullable=False, index=True)
     kind = Column(String, nullable=False)
     question_index = Column(Integer, nullable=True)
-    created_at = Column(DateTime, default=datetime.utcnow)
+    created_at = Column(DateTime, default=utcnow)
 
 
 class RateLimitEvent(Base):
@@ -215,4 +220,4 @@ class RateLimitEvent(Base):
 
     id = Column(String, primary_key=True, default=gen_id)
     key = Column(String, nullable=False, index=True)
-    created_at = Column(DateTime, default=datetime.utcnow, index=True)
+    created_at = Column(DateTime, default=utcnow, index=True)
