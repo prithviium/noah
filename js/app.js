@@ -139,7 +139,7 @@ class AppController {
         if (this.prefersReducedMotion() || !window.matchMedia('(hover: hover)').matches) return;
         let frame = 0;
         document.addEventListener('pointermove', (e) => {
-            const el = e.target.closest && e.target.closest('.glass, .panel, .btn, .nav-link');
+            const el = e.target.closest && e.target.closest('.glass, .panel, .btn');
             if (!el) return;
             cancelAnimationFrame(frame);
             frame = requestAnimationFrame(() => {
@@ -249,7 +249,6 @@ class AppController {
     // carry data-action and are handled here.
     bindActionButtons() {
         const actions = {
-            'home': () => this.switchView('landing'),
             'logout': () => this.handleLogout(),
             'print': () => window.print(),
             'back-to-portal': () => {
