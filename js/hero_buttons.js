@@ -1,0 +1,132 @@
+/**
+ * Landing Student/Admin buttons. On hover or keyboard focus a black ">" glides
+ * from the left end to the right end while a lemon-green fill (drawn in a small
+ * WebGL canvas behind the label) follows it; small white chevrons then flow
+ * left to right until the pointer or focus leaves, and everything reverses.
+ * One canvas per button. The loop runs only while moving or hovered and stops
+ * completely at rest. Without WebGL, or with reduced motion, nothing here runs
+ * and the CSS fallback (white to lemon green) applies.
+ */
+import * as THREE from 'three';
+
+const GREEN = 0xc8f31d;
+const OMEGA = 12;          // critically damped spring: settles in about 500ms
+const SPACING = 30;        // px between the small chevrons
+const SPEED = 55;          // px per second
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+function chevronGeometry() {
+    const s = new THREE.Shape();
+    [[0, 0], [2.4, 0], [7, 5], [2.4, 10], [0, 10], [4.6, 5]].forEach(([x, y], i) => (i ? s.lineTo(x, y) : s.moveTo(x, y)));
+    const g = new THREE.ShapeGeometry(s);
+    g.translate(-3.5, -5, 0); // centred on its own origin
+    return g;
+}
+
+function setUp(btn) {
+    const arrow = btn.querySelector('svg');
+    const label = btn.querySelector('.btn-hero-label');
+    const canvas = document.createElement('canvas');
+    canvas.setAttribute('aria-hidden', 'true');
+    let renderer;
+    try {
+        renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, powerPreference: 'low-power' });
+    } catch (err) {
+        return; // no WebGL: the CSS fallback stays
+    }
+    renderer.setClearColor(0x000000, 0);
+    btn.insertBefore(canvas, btn.firstChild);
+
+    const scene = new THREE.Scene();
+    const camera = new THREE.OrthographicCamera(0, 1, 1, 0, -1, 1);
+    const fillGeo = new THREE.PlaneGeometry(1, 1);
+    const fillMat = new THREE.MeshBasicMaterial({ color: GREEN });
+    const fill = new THREE.Mesh(fillGeo, fillMat);
+    const chevGeo = chevronGeometry();
+    const chevMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 });
+    let chevrons = null;
+    scene.add(fill);
+
+    let w = 0, h = 0, x0 = 0, x1 = 0, count = 0;
+    const dummy = new THREE.Object3D();
+    const resize = () => {
+        w = btn.clientWidth; h = btn.clientHeight;
+        if (!w || !h) return;
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(w, h, false);
+        camera.right = w; camera.top = h; camera.updateProjectionMatrix();
+        // the ">" starts one padding in and ends one padding from the right (an svg has no offsetWidth)
+        const cs = getComputedStyle(btn);
+        x0 = parseFloat(cs.paddingLeft); x1 = w - parseFloat(cs.paddingRight) - parseFloat(getComputedStyle(arrow).width);
+        const n = Math.ceil(w / SPACING) + 2;
+        if (n !== count) {
+            if (chevrons) { scene.remove(chevrons); chevrons.dispose(); }
+            chevrons = new THREE.InstancedMesh(chevGeo, chevMat, n);
+            scene.add(chevrons); count = n;
+        }
+        draw(performance.now());
+    };
+
+    let p = 0, v = 0, target = 0, last = 0, raf = 0;
+    const draw = (now) => {
+        const edge = p * w, ax = x0 + p * (x1 - x0); // ax: the black ">" left edge
+        fill.scale.set(Math.max(edge, 0.0001), h, 1);
+        fill.position.set(edge / 2, h / 2, 0);
+        arrow.style.transform = `translateX(${(p * (x1 - x0)).toFixed(2)}px)`;
+        if (label) label.style.opacity = String(1 - smooth(0.3, 0.8, p));
+        chevMat.opacity = smooth(0.5, 1, p);
+        const span = count * SPACING, shift = (now / 1000) * SPEED;
+        for (let i = 0; i < count; i++) {
+            const x = ((i * SPACING + shift) % span) - SPACING;
+            // only on the green, and never touching or past the black ">"
+            dummy.position.set(x, h / 2, 0);
+            dummy.scale.setScalar(x < Math.min(edge - 4, ax - 8) ? 1 : 0);
+            dummy.updateMatrix();
+            chevrons.setMatrixAt(i, dummy.matrix);
+        }
+        chevrons.instanceMatrix.needsUpdate = true;
+        renderer.render(scene, camera);
+    };
+    const tick = (now) => {
+        const dt = Math.min((now - last) / 1000, 0.05);
+        last = now;
+        // semi-implicit step of a critically damped spring toward the target
+        v += (OMEGA * OMEGA * (target - p) - 2 * OMEGA * v) * dt;
+        p += v * dt;
+        const settled = Math.abs(target - p) < 0.0005 && Math.abs(v) < 0.001;
+        if (settled) { p = target; v = 0; }
+        draw(now);
+        raf = settled && target === 0 ? 0 : requestAnimationFrame(tick); // hovered: chevrons keep flowing
+    };
+    const go = (t) => {
+        target = t;
+        if (!raf) { last = performance.now(); raf = requestAnimationFrame(tick); }
+    };
+
+    let hovered = false, focused = false;
+    const update = () => go(hovered || focused ? 1 : 0);
+    btn.addEventListener('pointerenter', () => { hovered = true; update(); });
+    btn.addEventListener('pointerleave', () => { hovered = false; update(); });
+    btn.addEventListener('focus', () => { focused = btn.matches(':focus-visible'); update(); });
+    btn.addEventListener('blur', () => { focused = false; update(); });
+
+    const ro = new ResizeObserver(resize);
+    ro.observe(btn);
+    canvas.addEventListener('webglcontextlost', (e) => {
+        e.preventDefault();
+        cancelAnimationFrame(raf); raf = 0;
+        btn.classList.remove('btn-hero-gl');
+        arrow.style.transform = ''; if (label) label.style.opacity = '';
+        canvas.remove();
+    });
+    btn.classList.add('btn-hero-gl');
+    resize();
+}
+
+function start() {
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    document.querySelectorAll('.btn-hero').forEach(setUp); // the browser frees the contexts on unload
+}
+
+// Idle, so creating two WebGL contexts never delays the first paint.
+(window.requestIdleCallback || ((f) => setTimeout(f, 300)))(start, { timeout: 1500 });
