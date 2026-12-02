@@ -345,7 +345,7 @@
     }
 
     /* Landing Student/Admin: a white button with a black ">" at the left. js/hero_buttons.js
-       drives a WebGL fill and the ">" on hover/focus and adds .btn-hero-gl once it is running.
+       drives a WebGL fill and the boxed ">" on hover/focus and adds .btn-hero-gl once it is running.
        Without it (no WebGL, reduced motion) the button just turns lemon green on hover/focus. */
     .btn.btn-hero {
         color: #111;
@@ -363,7 +363,10 @@
     .btn.btn-hero::before { display: none; }
     .btn.btn-hero:not(.btn-hero-gl):hover, .btn.btn-hero:not(.btn-hero-gl):focus-visible { background: #C8F31D; }
     .btn.btn-hero > svg, .btn.btn-hero > .btn-hero-label { position: relative; z-index: 2; }
-    .btn.btn-hero > svg { flex: none; }
+    /* The ">" sits in its own small box. Without WebGL the svg draws the box itself;
+       with it the canvas draws the box (with depth and sheen) and the svg keeps only the arrow. */
+    .btn.btn-hero > svg { flex: none; width: 28px; height: 28px; padding: 4.5px; border: 1.5px solid rgb(17 17 17 / 0.8); border-radius: 4px; background: #fff; }
+    .btn.btn-hero-gl > svg { border-color: transparent; background: none; }
     .btn.btn-hero > canvas { position: absolute; inset: 0; width: 100%; height: 100%; z-index: 1; pointer-events: none; }
 
     /* ---------- Form controls ---------- */
