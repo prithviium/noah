@@ -344,6 +344,43 @@
         background: rgb(255 255 255 / 0.38);
     }
 
+    /* Landing Student/Admin: flat light green, 4px corners, a bold arrow at the left.
+       On hover/focus a stream of arrows sweeps right across the button from behind it. */
+    .btn.btn-hero {
+        color: #111;
+        background: #DDF2E3;
+        border: 1.5px solid #3E8E5E;
+        border-radius: 4px;
+        overflow: hidden;
+        -webkit-backdrop-filter: none;
+        backdrop-filter: none;
+        box-shadow: none;
+        transition-property: transform, background-color;
+        transition-duration: 450ms;
+        transition-timing-function: var(--ease-spring);
+    }
+    .btn.btn-hero::before { display: none; }
+    .btn.btn-hero::after {
+        content: "";
+        position: absolute;
+        /* starts 56px in: px-9's 36px + the 16px arrow + a gap, so no tile sits under the main arrow */
+        inset: 0 8px 0 56px;
+        z-index: 1;
+        pointer-events: none;
+        background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='24' height='16' viewBox='0 0 24 16'%3E%3Cpath d='M3 8h11M10 3l5 5-5 5' fill='none' stroke='%233E8E5E' stroke-width='2.4' stroke-linecap='square'/%3E%3C/svg%3E") space no-repeat center / 24px 16px;
+        transform: translateX(calc(-100% - 56px));
+        transition: transform 450ms var(--ease-spring);
+    }
+    .btn.btn-hero:hover, .btn.btn-hero:focus-visible { background: #BFE6CB; }
+    .btn.btn-hero:hover::after, .btn.btn-hero:focus-visible::after { transform: translateX(0); }
+    .btn.btn-hero > svg { position: relative; z-index: 2; flex: none; }
+    .btn.btn-hero .btn-hero-label { transition: opacity 200ms var(--ease); }
+    .btn.btn-hero:hover .btn-hero-label, .btn.btn-hero:focus-visible .btn-hero-label { opacity: 0; }
+    @media (prefers-reduced-motion: reduce) {
+        .btn.btn-hero::after { display: none; }
+        .btn.btn-hero:hover .btn-hero-label, .btn.btn-hero:focus-visible .btn-hero-label { opacity: 1; }
+    }
+
     /* ---------- Form controls ---------- */
     .field {
         width: 100%;
