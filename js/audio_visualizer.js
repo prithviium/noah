@@ -48,6 +48,10 @@ class UltronParticleCore {
         this.initThree();
         this.initSwarm();
         this.bindPointerEvents();
+        this.raf = 0;
+        // The loop stops while the container is hidden; this wakes it when the container is shown.
+        this.io = new IntersectionObserver((entries) => { if (entries.some((e) => e.isIntersecting)) this.wake(); });
+        this.io.observe(this.container);
         this.animate();
 
         // The container is sized by Tailwind's CDN JIT compiler, which can still be
@@ -167,13 +171,24 @@ class UltronParticleCore {
         const targetContainer = document.getElementById(newContainerId);
         if (targetContainer && this.canvas) {
             targetContainer.appendChild(this.canvas);
+            this.io.unobserve(this.container);
             this.container = targetContainer;
+            this.io.observe(this.container);
             setTimeout(() => this.onWindowResize(), 100);
+            this.wake();
         }
+    }
+
+    // Restart the render loop after it stopped on a hidden container.
+    wake() {
+        if (this.raf) return;
+        this.clock.getDelta(); // swallow the time spent asleep so the first frame's delta isn't huge
+        this.animate();
     }
 
     setMode(mode) {
         this.mode = mode;
+        this.wake();
         if (mode === 'speaking') {
             this.params.targetScale = 54;
             this.params.targetChaos = 1.3;
@@ -191,9 +206,9 @@ class UltronParticleCore {
     }
 
     animate() {
-        requestAnimationFrame(() => this.animate());
-        // The swarm only shows during an exam; don't render 16k particles while its panel is hidden.
-        if (this.container.getClientRects().length === 0) return;
+        // The swarm only shows during an exam; while its panel is hidden stop the loop entirely (wake() restarts it).
+        if (this.container.getClientRects().length === 0) { this.raf = 0; return; }
+        this.raf = requestAnimationFrame(() => this.animate());
 
         const delta = this.clock.getDelta();
         const time = this.reducedMotion ? 0 : this.clock.getElapsedTime() * this.SPEED_MULT;
