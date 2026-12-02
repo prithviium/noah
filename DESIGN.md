@@ -26,30 +26,30 @@ colors:
   orb-periwinkle: "#C9BFF5"
 typography:
   display:
-    fontFamily: "Manrope, ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif"
+    fontFamily: "'Big Shoulders Display', 'Arial Narrow', ui-sans-serif, system-ui, sans-serif"
     fontSize: "clamp(3.5rem, 12vw, 6rem)"
-    fontWeight: 500
+    fontWeight: 700
     lineHeight: 0.95
-    letterSpacing: "-0.02em"
+    letterSpacing: "0"
   headline:
-    fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "'Big Shoulders Display', 'Arial Narrow', ui-sans-serif, system-ui, sans-serif"
     fontSize: "clamp(1.75rem, 4vw, 2.5rem)"
-    fontWeight: 500
-    lineHeight: 1.25
-    letterSpacing: "-0.02em"
+    fontWeight: 700
+    lineHeight: 1.05
+    letterSpacing: "0.01em"
   title:
-    fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "'Big Shoulders Display', 'Arial Narrow', ui-sans-serif, system-ui, sans-serif"
     fontSize: "1.25rem"
-    fontWeight: 500
-    lineHeight: 1.375
-    letterSpacing: "-0.02em"
+    fontWeight: 700
+    lineHeight: 1.05
+    letterSpacing: "0.01em"
   body:
-    fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "'Hanken Grotesk', ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif"
     fontSize: "1rem"
     fontWeight: 400
     lineHeight: 1.6
   label:
-    fontFamily: "Manrope, ui-sans-serif, system-ui, sans-serif"
+    fontFamily: "'Departure Mono', ui-monospace, 'SF Mono', Menlo, monospace"
     fontSize: "0.8125rem"
     fontWeight: 500
     lineHeight: 1.4
@@ -122,7 +122,7 @@ components:
 
 Every surface is a pane of nearly clear glass lying over a pale, softly coloured board. Nothing is a solid box: panes are 18 to 26 percent white, blur and saturate what is behind them, carry a 1px white rim and a lit top edge, and cast a soft offset shadow. The only rank between surfaces is how clear a pane is; the sign-in modal and the voice widget are the topmost plies. The board behind is a near-white vertical gradient with three large radial orbs (sky, mint, periwinkle) that drift slowly, and whose hue shifts per view so place is felt rather than labelled.
 
-The mood is calm, light and considered. Ink is deep blue-slate, type is Manrope at 400 and 500 only, and the single azure accent is held for what is live. The look was applied to an unchanged layout and unchanged behavior: this system is a skin over the existing structure, not a new information architecture.
+The mood is calm, light and considered. Ink is deep blue-slate, headings are Big Shoulders Display 700 in capitals and body text is Hanken Grotesk at 400 and 500, and the single azure accent is held for what is live. The look was applied to an unchanged layout and unchanged behavior: this system is a skin over the existing structure, not a new information architecture.
 
 **Key Characteristics:**
 - Translucent white panes, 1px white rim, inset top highlight, soft offset shadow, pointer-tracked sheen.
@@ -167,14 +167,14 @@ Set by `document.documentElement.dataset.view`; the three registered custom prop
 
 ## Typography
 
-**Display, body and label font:** Manrope (fallback ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif). Mono is aliased to the same stack; there is no second face.
+**Heading font:** Big Shoulders Display 700, always uppercase (fallback Arial Narrow, ui-sans-serif, system-ui). **Body font:** Hanken Grotesk (fallback ui-sans-serif, system-ui, -apple-system, Segoe UI, sans-serif). **Label and number font:** Departure Mono (fallback ui-monospace, SF Mono, Menlo). All three are SIL OFL and self-hosted.
 
-**Character:** One geometric sans, quiet and even. Hierarchy comes from size and a single step from 400 to 500, never from heavy weights. The page loads weights 300 to 600 but only 400 and 500 are used.
+**Character:** Tall, condensed capitals for headings over a quiet, even sans for reading. Body text steps from 400 to 500; only headings use 700, in Big Shoulders Display.
 
 ### Hierarchy
-- **Display** (500, clamp(3.5rem, 12vw, 6rem), 0.95, -0.02em): the NOAH wordmark on the landing, set uppercase. Large score figures use clamp(4rem, 12vw, 7rem) at 400/500 with tabular numerals.
-- **Headline** (500, clamp(1.75rem, 4vw, 2.5rem), tight): view titles such as the student greeting and the dashboard heading. Question text in the exam uses clamp(1.375rem, 2.6vw, 2rem).
-- **Title** (500, 1.25rem to 1.5rem): pane and modal headings.
+- **Display** (700, clamp(3.5rem, 12vw, 6rem), 0.95, 0): the NOAH wordmark on the landing, set uppercase. Large score figures use clamp(4rem, 12vw, 7rem) at 400/500 with tabular numerals.
+- **Headline** (700, clamp(1.75rem, 4vw, 2.5rem), tight): view titles such as the student greeting and the dashboard heading. Question text in the exam uses clamp(1.375rem, 2.6vw, 2rem).
+- **Title** (700, 1.25rem to 1.5rem): pane and modal headings.
 - **Body** (400, 1rem, 1.6): running text; 0.875rem and 0.75rem appear inside wells and notes.
 - **Label** (500, 0.8125rem, 0.005em, sentence case, muted): the `.eyebrow` helper as built, used for the live status chip and for definition-list captions. It is a plain small caption.
 

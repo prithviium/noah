@@ -11,9 +11,9 @@
    translucent whites; ink is a deep blue-slate; one azure accent marks what
    is live. Solid tokens stay solid; "surface" and "sunken" are glass fills. */
 @theme static {
-    /* Hanken Grotesk for reading and UI; Departure Mono (pixel) for the hero, labels and badges. Both SIL OFL, self-hosted. */
+    /* Hanken Grotesk for reading and UI; Big Shoulders Display for headings; Departure Mono (pixel) for labels and badges. All SIL OFL, self-hosted. */
     --font-sans: 'Hanken Grotesk', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
-    --font-serif: 'Hanken Grotesk', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+    --font-serif: 'Big Shoulders Display', 'Arial Narrow', ui-sans-serif, system-ui, sans-serif;
     --font-mono: 'Departure Mono', ui-monospace, 'SF Mono', Menlo, monospace;
 
     --color-canvas: #F1F1F1;
@@ -51,6 +51,14 @@
     font-family: 'Hanken Grotesk';
     src: url('/fonts/HankenGrotesk-Variable.woff2') format('woff2');
     font-weight: 100 900;
+    font-style: normal;
+    font-display: swap;
+}
+
+@font-face {
+    font-family: 'Big Shoulders Display';
+    src: url('/fonts/BigShouldersDisplay-Bold.woff2') format('woff2');
+    font-weight: 700;
     font-style: normal;
     font-display: swap;
 }
@@ -106,12 +114,13 @@
         letter-spacing: -0.02em;
         text-wrap: balance;
     }
-    /* Editorial serif for headings; small labels stay sans. */
-    h1, h2, h3:not(.eyebrow):not(#kioskPaperTitle) {
+    /* Condensed display face for headings; small labels stay sans. */
+    h1, h2, h3:not(.eyebrow):not(#kioskPaperTitle), h4:not(.eyebrow) {
         font-family: var(--font-serif);
-        font-weight: 500;
-        letter-spacing: -0.02em;
-        line-height: 1.15;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.01em;
+        line-height: 1.05;
     }
 
     ::selection {
