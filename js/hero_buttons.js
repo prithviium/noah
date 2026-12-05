@@ -1,19 +1,19 @@
 /**
  * Landing Student/Admin buttons. At rest a white ">" sits in a full-height black box
  * at the left end. On hover or keyboard focus the box glides to the right end while
- * a lemon-green fill (drawn in a small WebGL canvas behind the label) follows it;
+ * an orange fill (drawn in a small WebGL canvas behind the label) follows it;
  * small white chevrons then flow left to right behind the box until the pointer
  * or focus leaves, and everything reverses. A keycap light gives depth: the face
- * is lit from above (on white and on lemon alike), the black box has a bevel, the
+ * is lit from above (on white and on orange alike), the black box has a bevel, the
  * light leans toward the pointer while hovered, and it dims while pressed. The
  * physical edge and the press sink are CSS (box-shadow, translate).
  * One canvas per button. The loop runs only while moving or hovered and stops
  * completely at rest. Without WebGL, or with reduced motion, nothing here runs
- * and the CSS fallback (a static black box, white to lemon green) applies.
+ * and the CSS fallback (a static black box, white to orange) applies.
  */
 import * as THREE from 'three';
 
-const GREEN = 0xc8f31d;
+const FILL = 0xfe5a40;
 const OMEGA = 12;          // critically damped spring: settles in about 500ms
 const SPACING = 30;        // px between the small chevrons
 const SPEED = 55;          // px per second
@@ -90,7 +90,7 @@ function setUp(btn) {
     // Every layer is drawn in renderOrder: fill, chevrons, face light, box.
     const layer = (mesh, order) => { mesh.renderOrder = order; mesh.material.transparent = true; mesh.material.depthTest = false; return mesh; };
     const unit = new THREE.PlaneGeometry(1, 1);
-    const fill = layer(new THREE.Mesh(unit, new THREE.MeshBasicMaterial({ color: GREEN })), 0);
+    const fill = layer(new THREE.Mesh(unit, new THREE.MeshBasicMaterial({ color: FILL })), 0);
     const press = { value: 0 };
     const sheenMat = new THREE.ShaderMaterial({ uniforms: { uH: { value: 1 }, uGlow: { value: 0 }, uLx: { value: 0.5 }, uPress: press }, vertexShader: SHEEN_VERT, fragmentShader: SHEEN_FRAG });
     const sheen = layer(new THREE.Mesh(unit, sheenMat), 2);
@@ -153,7 +153,7 @@ function setUp(btn) {
         const span = count * SPACING, shift = (now / 1000) * SPEED;
         for (let i = 0; i < count; i++) {
             const x = ((i * SPACING + shift) % span) - SPACING;
-            // only on the green, and never touching or past the box
+            // only on the orange, and never touching or past the box
             dummy.position.set(x, h / 2, 0);
             dummy.scale.setScalar(x < Math.min(edge - 4, ax - 8) ? 1 : 0);
             dummy.updateMatrix();
