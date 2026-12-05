@@ -3,10 +3,8 @@
  * at the left end. On hover or keyboard focus the box glides to the right end while
  * an orange fill (drawn in a small WebGL canvas behind the label) follows it;
  * small white chevrons then flow left to right behind the box until the pointer
- * or focus leaves, and everything reverses. A keycap light gives depth: the face
- * is lit from above (on white and on orange alike), the black box has a bevel, the
- * light leans toward the pointer while hovered, and it dims while pressed. The
- * physical edge and the press sink are CSS (box-shadow, translate).
+ * or focus leaves, and everything reverses. Every colour is flat: no lighting or
+ * bevel. The soft glass edge and the press sink are CSS.
  * One canvas per button. The loop runs only while moving or hovered and stops
  * completely at rest. Without WebGL, or with reduced motion, nothing here runs
  * and the CSS fallback (a static black box, white to orange) applies.
@@ -17,7 +15,7 @@ const FILL = 0xfe5a40;
 const OMEGA = 12;          // critically damped spring: settles in about 500ms
 const SPACING = 30;        // px between the small chevrons
 const SPEED = 55;          // px per second
-const INNER_RADIUS = 2.5; // the button's 4px radius less its 1.5px border, so the box fits the curve at either end
+const INNER_RADIUS = 2.5; // the tile's own corners; at either end the button's rounded clip shapes it
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 function chevronGeometry() {
@@ -38,39 +36,6 @@ function roundedRect(width, height, r) {
     return s;
 }
 
-// Face light: white over the top with a bright top edge, shade toward the bottom,
-// a soft glow that leans toward the pointer (uGlow, uLx), all dimmed while pressed.
-const SHEEN_FRAG = `
-    varying vec2 vUv;
-    uniform float uH, uGlow, uLx, uPress;
-    void main() {
-        float y = vUv.y;
-        float hi = 0.36 * smoothstep(0.40, 1.0, y) + 0.40 * smoothstep(1.0 - 2.0 / uH, 1.0 - 0.5 / uH, y);
-        hi += 0.16 * uGlow * (1.0 - smoothstep(0.0, 0.5, abs(vUv.x - uLx))) * smoothstep(0.2, 1.0, y);
-        hi *= 1.0 - 0.5 * uPress;
-        float lo = (0.11 + 0.05 * uPress) * (1.0 - smoothstep(0.0, 0.6, y));
-        float a = hi + lo;
-        gl_FragColor = vec4(vec3(hi / max(a, 1e-4)), a);
-    }`;
-const SHEEN_VERT = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
-// The black box as a raised block: darker low, lighter high, a lit top and left
-// bevel and a shaded bottom and right one. Drawn above the face light.
-const BOX_FRAG = `
-    varying vec2 vP;
-    uniform vec2 uHalf;
-    uniform float uPress;
-    void main() {
-        float t = (vP.y + uHalf.y) / (2.0 * uHalf.y);
-        float lit = 1.0 - 0.5 * uPress;
-        float c = mix(0.02, 0.10 + 0.07 * lit, t);
-        c += 0.22 * lit * (1.0 - smoothstep(0.5, 3.0, uHalf.y - vP.y));
-        c += 0.10 * lit * (1.0 - smoothstep(0.5, 3.0, vP.x + uHalf.x));
-        c -= 0.06 * (1.0 - smoothstep(0.5, 3.5, vP.y + uHalf.y));
-        c -= 0.04 * (1.0 - smoothstep(0.5, 3.0, uHalf.x - vP.x));
-        gl_FragColor = vec4(vec3(clamp(c, 0.0, 1.0)), 1.0);
-    }`;
-const BOX_VERT = 'varying vec2 vP; void main() { vP = position.xy; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
-
 function setUp(btn) {
     const arrow = btn.querySelector('svg');
     const label = btn.querySelector('.btn-hero-label');
@@ -87,25 +52,20 @@ function setUp(btn) {
 
     const scene = new THREE.Scene();
     const camera = new THREE.OrthographicCamera(0, 1, 1, 0, -1, 1);
-    // Every layer is drawn in renderOrder: fill, chevrons, face light, box.
+    // Every layer is drawn in renderOrder: fill, chevrons, box.
     const layer = (mesh, order) => { mesh.renderOrder = order; mesh.material.transparent = true; mesh.material.depthTest = false; return mesh; };
     const unit = new THREE.PlaneGeometry(1, 1);
     const fill = layer(new THREE.Mesh(unit, new THREE.MeshBasicMaterial({ color: FILL })), 0);
-    const press = { value: 0 };
-    const sheenMat = new THREE.ShaderMaterial({ uniforms: { uH: { value: 1 }, uGlow: { value: 0 }, uLx: { value: 0.5 }, uPress: press }, vertexShader: SHEEN_VERT, fragmentShader: SHEEN_FRAG });
-    const sheen = layer(new THREE.Mesh(unit, sheenMat), 2);
     const chevGeo = chevronGeometry();
     const chevMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0 });
     let chevrons = null;
-    // The box: a bevelled black tile the full height of the button.
-    const boxMat = new THREE.ShaderMaterial({ uniforms: { uHalf: { value: new THREE.Vector2(1, 1) }, uPress: press }, vertexShader: BOX_VERT, fragmentShader: BOX_FRAG });
-    const box = layer(new THREE.Mesh(new THREE.BufferGeometry(), boxMat), 3);
-    scene.add(fill, box, sheen);
+    // The box: a flat black tile the full height of the button.
+    const box = layer(new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: 0x111111 })), 2);
+    scene.add(fill, box);
     let boxSize = 0, boxH = 0;
     const buildBox = (S) => {
         box.geometry.dispose();
         box.geometry = new THREE.ShapeGeometry(roundedRect(S, h, INNER_RADIUS));
-        boxMat.uniforms.uHalf.value.set(S / 2, h / 2);
         boxSize = S; boxH = h;
     };
 
@@ -122,7 +82,6 @@ function setUp(btn) {
         x0 = 0; x1 = w - S;
         if (S !== boxSize || h !== boxH) buildBox(S);
         if (label) labelX = label.offsetLeft;
-        sheen.scale.set(w, h, 1); sheen.position.set(w / 2, h / 2, 0); sheenMat.uniforms.uH.value = h;
         const n = Math.ceil(w / SPACING) + 2;
         if (n !== count) {
             if (chevrons) { scene.remove(chevrons); chevrons.dispose(); }
@@ -133,7 +92,6 @@ function setUp(btn) {
     };
 
     let p = 0, v = 0, target = 0, last = 0, raf = 0;
-    let lx = 0.5, lxTarget = 0.5, pr = 0, prTarget = 0; // light x (0..1) and press amount
     const draw = (now) => {
         const edge = p * w, ax = x0 + p * (x1 - x0); // ax: the box's left edge
         fill.scale.set(Math.max(edge, 0.0001), h, 1);
@@ -147,9 +105,6 @@ function setUp(btn) {
             label.style.clipPath = cut > 0 ? `inset(0 0 0 ${cut.toFixed(2)}px)` : '';
         }
         chevMat.opacity = smooth(0.5, 1, p);
-        sheenMat.uniforms.uGlow.value = Math.max(p, 0);
-        sheenMat.uniforms.uLx.value = lx;
-        press.value = pr;
         const span = count * SPACING, shift = (now / 1000) * SPEED;
         for (let i = 0; i < count; i++) {
             const x = ((i * SPACING + shift) % span) - SPACING;
@@ -168,10 +123,8 @@ function setUp(btn) {
         // semi-implicit step of a critically damped spring toward the target
         v += (OMEGA * OMEGA * (target - p) - 2 * OMEGA * v) * dt;
         p += v * dt;
-        lx += (lxTarget - lx) * Math.min(1, dt * 10);
-        pr += (prTarget - pr) * Math.min(1, dt * 30);
-        const settled = Math.abs(target - p) < 0.0005 && Math.abs(v) < 0.001 && Math.abs(prTarget - pr) < 0.002;
-        if (settled) { p = target; v = 0; pr = prTarget; }
+        const settled = Math.abs(target - p) < 0.0005 && Math.abs(v) < 0.001;
+        if (settled) { p = target; v = 0; }
         draw(now);
         raf = settled && target === 0 ? 0 : requestAnimationFrame(tick); // hovered: chevrons keep flowing
     };
@@ -183,13 +136,7 @@ function setUp(btn) {
     let hovered = false, focused = false;
     const update = () => go(hovered || focused ? 1 : 0);
     btn.addEventListener('pointerenter', () => { hovered = true; update(); });
-    btn.addEventListener('pointerleave', () => { hovered = false; prTarget = 0; update(); });
-    btn.addEventListener('pointermove', (e) => {
-        const r = btn.getBoundingClientRect();
-        lxTarget = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
-    });
-    btn.addEventListener('pointerdown', () => { prTarget = 1; update(); });
-    for (const t of ['pointerup', 'pointercancel']) btn.addEventListener(t, () => { prTarget = 0; update(); });
+    btn.addEventListener('pointerleave', () => { hovered = false; update(); });
     btn.addEventListener('focus', () => { focused = btn.matches(':focus-visible'); update(); });
     btn.addEventListener('blur', () => { focused = false; update(); });
 

@@ -148,7 +148,8 @@ The landing page keeps NOAH's original look on purpose, and its styles apply onl
 - the faded "Ask / Listen / Grade" words behind it, in **Departure Mono**;
 - line icons in frosted chips (ask, timed, speak, mark, grade, listen);
 - the drifting grey background;
-- the 3D Student/Admin keys: white with a black ">" tile, filling **orange (`#FE5A40`)** on hover or focus.
+- the Student/Admin keys: frosted white glass with a pale rim and a soft shadow (no hard border or ledge),
+  a black ">" tile, every colour flat, filling **orange (`#FE5A40`)** on hover or focus.
   The fill is drawn in WebGL (`js/hero_buttons.js`, `FILL`); without WebGL or with reduced motion the
   CSS fallback in `tailwind.src.css` turns the key the same orange. Change both together.
 

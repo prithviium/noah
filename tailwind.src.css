@@ -503,17 +503,20 @@ html[data-embed="admin"] #view-landing [data-view-target="student-kiosk"] { disp
         padding: 0 1.75rem 0 calc(2.75rem + 0.5rem); /* clears the tile by ~9px */
         font-size: 0.9375rem;
         color: #111;
-        background: #fff;
-        border: 1.5px solid rgb(17 17 17 / 0.8);
-        border-radius: 4px;
-        overflow: hidden;
-        /* a raised key: a 3px dark edge below plus a soft drop shadow */
-        box-shadow: 0 3px 0 rgb(17 17 17 / 0.85), 0 8px 18px -8px rgb(17 17 17 / 0.35);
+        /* soft glass: a frosted white face and a pale rim instead of a hard border and ledge,
+           so the key melts into the landing rather than sitting on it */
+        background: rgb(255 255 255 / 0.78);
+        -webkit-backdrop-filter: blur(18px) saturate(1.6);
+        backdrop-filter: blur(18px) saturate(1.6);
+        border: 1px solid rgb(255 255 255 / 0.7);
+        border-radius: 10px;
+        overflow: hidden; /* also rounds the black tile and the fill into the corners */
+        box-shadow: 0 12px 32px -14px rgb(17 17 17 / 0.28), 0 2px 8px -3px rgb(17 17 17 / 0.12);
         transition-property: transform, box-shadow, background-color;
         transition-duration: 120ms, 120ms, 300ms;
     }
-    /* pressed: sinks 2px onto a 1px edge, so the edge's bottom stays put */
-    .btn.btn-hero:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 rgb(17 17 17 / 0.85), 0 3px 8px -4px rgb(17 17 17 / 0.35); }
+    /* pressed: settles 1px into the page as its shadow tightens */
+    .btn.btn-hero:active:not(:disabled) { transform: translateY(1px); box-shadow: 0 6px 18px -10px rgb(17 17 17 / 0.3), 0 1px 4px -2px rgb(17 17 17 / 0.12); }
     .btn.btn-hero:not(.btn-hero-gl):hover, .btn.btn-hero:not(.btn-hero-gl):focus-visible { background: #FE5A40; }
     .btn.btn-hero > .btn-hero-label { position: relative; z-index: 2; }
     /* The ">" sits in a black full-height tile at the left end, just inside the border.
@@ -607,5 +610,5 @@ html[data-embed="admin"] #view-landing [data-view-target="student-kiosk"] { disp
 @media (prefers-reduced-motion: reduce) {
     .aurora i, .landing-word, .landing-chip { animation: none; }
     .btn.btn-hero { transition: none; }
-    .btn.btn-hero:active { transform: none; box-shadow: 0 3px 0 rgb(17 17 17 / 0.85), 0 8px 18px -8px rgb(17 17 17 / 0.35); }
+    .btn.btn-hero:active { transform: none; box-shadow: 0 12px 32px -14px rgb(17 17 17 / 0.28), 0 2px 8px -3px rgb(17 17 17 / 0.12); }
 }
