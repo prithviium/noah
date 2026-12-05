@@ -16,6 +16,7 @@ colors:
   ok-wash: "#D2ECCF"
   bad: "#603C37"
   bad-wash: "#FBDAD4"
+  landing-key-hover: "#FE5A40"
 typography:
   display:
     fontFamily: "Montserrat, Figtree, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
@@ -147,7 +148,9 @@ The landing page keeps NOAH's original look on purpose, and its styles apply onl
 - the faded "Ask / Listen / Grade" words behind it, in **Departure Mono**;
 - line icons in frosted chips (ask, timed, speak, mark, grade, listen);
 - the drifting grey background;
-- the 3D Student/Admin keys with the WebGL hover fill (`js/hero_buttons.js`).
+- the 3D Student/Admin keys: white with a black ">" tile, filling **orange (`#FE5A40`)** on hover or focus.
+  The fill is drawn in WebGL (`js/hero_buttons.js`, `FILL`); without WebGL or with reduced motion the
+  CSS fallback in `tailwind.src.css` turns the key the same orange. Change both together.
 
 Don't carry these fonts or effects into the rest of the app.
 
