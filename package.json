@@ -4,8 +4,9 @@
   "description": "",
   "main": "index.js",
   "scripts": {
-    "build:css": "tailwindcss -i ./tailwind.src.css -o ./tailwind.css --minify",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "build:css": "npm run build:tokens && tailwindcss -i ./tailwind.src.css -o ./tailwind.css --minify",
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "build:tokens": "mkdir -p node_modules/.astryx && { echo '@layer astryx-base {'; grep '^  :root, \\.' node_modules/@astryxdesign/core/dist/astryx.css || exit 1; echo '}'; } > node_modules/.astryx/tokens.css"
   },
   "repository": {
     "type": "git",
@@ -19,6 +20,10 @@
   },
   "homepage": "https://github.com/prithviworks27-cmd/cognify-noah#readme",
   "devDependencies": {
+    "@astryxdesign/cli": "0.7.19",
+    "@astryxdesign/core": "0.7.19",
+    "@astryxdesign/theme-neutral": "0.7.19",
+    "@stylexjs/stylex": "0.19.2",
     "@tailwindcss/cli": "^4.3.3",
     "tailwindcss": "^4.3.3"
   }

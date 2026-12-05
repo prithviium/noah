@@ -101,7 +101,6 @@ class AppController {
         await this.renderStaffDashboard();
 
         this.setActiveNav(this.currentView);
-        this.bindGlassSheen();
         this.revealIn(document.getElementById(`view-${this.currentView}`));
     }
 
@@ -133,26 +132,7 @@ class AppController {
         );
     }
 
-    // The specular sheen on glass follows the pointer: only the CSS variables
-    // change, so it costs no layout. Skipped on touch and under reduced motion.
-    bindGlassSheen() {
-        if (this.prefersReducedMotion() || !window.matchMedia('(hover: hover)').matches) return;
-        let frame = 0;
-        document.addEventListener('pointermove', (e) => {
-            const el = e.target.closest && e.target.closest('.glass, .panel, .btn');
-            if (!el) return;
-            cancelAnimationFrame(frame);
-            frame = requestAnimationFrame(() => {
-                const r = el.getBoundingClientRect();
-                el.style.setProperty('--mx', `${e.clientX - r.left}px`);
-                el.style.setProperty('--my', `${e.clientY - r.top}px`);
-            });
-        }, { passive: true });
-    }
-
     setActiveNav(viewName) {
-        // Drives the board's hue (see :root[data-view] in tailwind.src.css).
-        document.documentElement.dataset.view = viewName;
         document.querySelectorAll('[data-view-target]').forEach(btn => {
             if (btn.getAttribute('data-view-target') === viewName) {
                 btn.setAttribute('aria-current', 'page');
@@ -899,9 +879,9 @@ class AppController {
         }
     }
 
-    // Accuracy -> red / amber / green, interpolated between the dashboard tokens.
+    // Accuracy -> red / amber / green, interpolated between Astryx data colours (red-4, yellow-5, shamrock-4).
     scoreColor(pct) {
-        const BAD = [209, 36, 47], MID = [154, 103, 0], GOOD = [26, 127, 55];
+        const BAD = [211, 17, 48], MID = [138, 80, 1], GOOD = [19, 133, 70];
         const p = Math.min(100, Math.max(0, pct));
         const [from, to, t] = p <= 50 ? [BAD, MID, p / 50] : [MID, GOOD, (p - 50) / 50];
         return `rgb(${from.map((c, k) => Math.round(c + (to[k] - c) * t)).join(',')})`;
@@ -924,14 +904,14 @@ class AppController {
         const W = 480, H = 170, L = 34, R = 14, T = 14, B = 28;
         const x = i => pts.length === 1 ? (L + W - R) / 2 : L + (i * (W - L - R)) / (pts.length - 1);
         const y = s => T + (1 - s / 100) * (H - T - B);
-        const grid = [0, 25, 50, 75, 100].map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" stroke="#D0D7DE" stroke-width="${v === 0 ? 1.2 : 0.6}"/><text x="${L - 6}" y="${y(v) + 3}" text-anchor="end" class="dash-axis">${v}</text>`).join('');
-        const pass = `<line x1="${L}" x2="${W - R}" y1="${y(60)}" y2="${y(60)}" stroke="#1A7F37" stroke-width="1" stroke-dasharray="4 4"/><text x="${W - R}" y="${y(60) - 4}" text-anchor="end" class="dash-axis" fill="#1A7F37">pass 60</text>`;
+        const grid = [0, 25, 50, 75, 100].map(v => `<line x1="${L}" x2="${W - R}" y1="${y(v)}" y2="${y(v)}" style="stroke:var(--color-border-emphasized)" stroke-width="${v === 0 ? 1.2 : 0.6}"/><text x="${L - 6}" y="${y(v) + 3}" text-anchor="end" class="dash-axis">${v}</text>`).join('');
+        const pass = `<line x1="${L}" x2="${W - R}" y1="${y(60)}" y2="${y(60)}" style="stroke:var(--color-success)" stroke-width="1" stroke-dasharray="4 4"/><text x="${W - R}" y="${y(60) - 4}" text-anchor="end" class="dash-axis" style="fill:var(--color-success)">pass 60</text>`;
         const line = pts.map((r, i) => `${i ? 'L' : 'M'}${x(i)},${y(Number(r.score) || 0)}`).join(' ');
         const dots = pts.map((r, i) => {
             const s = Number(r.score) || 0;
-            return `<circle cx="${x(i)}" cy="${y(s)}" r="4.5" fill="#fff" stroke="${this.scoreColor(s)}" stroke-width="2.5"><title>${this.esc(r.testTitle)}: ${s}%</title></circle><text x="${x(i)}" y="${H - 8}" text-anchor="middle" class="dash-axis">${i + 1}</text>`;
+            return `<circle cx="${x(i)}" cy="${y(s)}" r="4.5" style="fill:var(--color-background-card)" stroke="${this.scoreColor(s)}" stroke-width="2.5"><title>${this.esc(r.testTitle)}: ${s}%</title></circle><text x="${x(i)}" y="${H - 8}" text-anchor="middle" class="dash-axis">${i + 1}</text>`;
         }).join('');
-        return `<svg viewBox="0 0 ${W} ${H}" class="w-full" role="img" aria-label="Score trend across your last ${pts.length} exams">${grid}${pass}${pts.length > 1 ? `<path d="${line}" fill="none" stroke="#1F2328" stroke-width="1.8" stroke-linejoin="round" class="dash-line"/>` : ''}${dots}</svg>`;
+        return `<svg viewBox="0 0 ${W} ${H}" class="w-full" role="img" aria-label="Score trend across your last ${pts.length} exams">${grid}${pass}${pts.length > 1 ? `<path d="${line}" fill="none" style="stroke:var(--color-text-primary)" stroke-width="1.8" stroke-linejoin="round" class="dash-line"/>` : ''}${dots}</svg>`;
     }
 
     renderStudentDashboard(results, bodyId = 'studentDashboardBody') {
@@ -959,7 +939,7 @@ class AppController {
         const insight = words.map((w, i) => `<span class="insight-word" style="animation-delay:${(i * step).toFixed(2)}s">${this.esc(w)}</span>`).join(' ');
 
         const stat = (label, value, color) => `<div class="dash-card"><p class="eyebrow mb-2">${label}</p><p class="dash-stat" ${color ? `style="color:${color}"` : ''}>${value}</p></div>`;
-        const chip = s => `<span class="dash-chip" style="background:color-mix(in srgb, ${this.scoreColor(s)} 14%, #fff);color:${this.scoreColor(s)}">${this.esc(s)}%</span>`;
+        const chip = s => `<span class="dash-chip" style="background:color-mix(in srgb, ${this.scoreColor(s)} 14%, var(--color-background-card));color:${this.scoreColor(s)}">${this.esc(s)}%</span>`;
 
         body.innerHTML = `
             <div class="grid grid-cols-2 gap-4 sm:grid-cols-4">
@@ -982,18 +962,18 @@ class AppController {
                 <div class="dash-card">
                     <h4 class="eyebrow mb-3">Answers overall</h4>
                     <div class="dash-bar" role="img" aria-label="${correct} correct, ${partial} partial, ${wrong} wrong">
-                        <span style="width:${pct(correct)}%;background:#1A7F37"></span>
-                        <span style="width:${pct(partial)}%;background:#9A6700"></span>
-                        <span style="width:${pct(wrong)}%;background:#D1242F"></span>
+                        <span style="width:${pct(correct)}%;background:var(--color-data-shamrock-4)"></span>
+                        <span style="width:${pct(partial)}%;background:var(--color-data-yellow-5)"></span>
+                        <span style="width:${pct(wrong)}%;background:var(--color-data-red-4)"></span>
                     </div>
                     <dl class="mt-4 grid grid-cols-3 gap-3 text-sm">
-                        <div><dt class="eyebrow">Correct</dt><dd class="dash-stat-sm" style="color:#1A7F37">${correct}</dd></div>
-                        <div><dt class="eyebrow">Partial</dt><dd class="dash-stat-sm" style="color:#9A6700">${partial}</dd></div>
-                        <div><dt class="eyebrow">Wrong</dt><dd class="dash-stat-sm" style="color:#D1242F">${wrong}</dd></div>
+                        <div><dt class="eyebrow">Correct</dt><dd class="dash-stat-sm" style="color:var(--color-data-shamrock-4)">${correct}</dd></div>
+                        <div><dt class="eyebrow">Partial</dt><dd class="dash-stat-sm" style="color:var(--color-data-yellow-5)">${partial}</dd></div>
+                        <div><dt class="eyebrow">Wrong</dt><dd class="dash-stat-sm" style="color:var(--color-data-red-4)">${wrong}</dd></div>
                     </dl>
                     <h4 class="eyebrow mb-3 mt-6">Fix these first</h4>
                     ${topics.length
-                        ? `<div class="flex flex-wrap gap-2">${topics.slice(0, 5).map(([t, n]) => `<span class="dash-chip" style="background:#FFEBE9;color:#D1242F">${this.esc(t)} · ${n}</span>`).join('')}</div>`
+                        ? `<div class="flex flex-wrap gap-2">${topics.slice(0, 5).map(([t, n]) => `<span class="pill pill-bad">${this.esc(t)} · ${n}</span>`).join('')}</div>`
                         : `<p class="text-sm text-muted">No weak topics flagged so far.</p>`}
                 </div>
             </div>
