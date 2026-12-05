@@ -561,7 +561,7 @@ html[data-embed="admin"] #view-landing [data-view-target="student-kiosk"] { disp
 @keyframes drift-b { to { transform: translate3d(-6rem, 7rem, 0) scale(0.94); } }
 @keyframes drift-c { to { transform: translate3d(5rem, -6rem, 0) scale(1.1); } }
 
-/* Three ghosted words stacked behind "NOAH" (ask, listen, grade), plus pixel
+/* Three ghosted words stacked behind "NOAH" (ask, listen, grade), plus line
    icons in glass chips. Pointer-inert. */
 .landing-bg {
     position: absolute;
@@ -586,7 +586,6 @@ html[data-embed="admin"] #view-landing [data-view-target="student-kiosk"] { disp
 .landing-word:nth-child(2) { animation-delay: 0.1s; }
 .landing-word:nth-child(3) { animation-delay: 0.2s; }
 .landing-chip {
-    --u: 3;
     z-index: 20;
     border-radius: 0.75rem;
     background: rgb(255 255 255 / 0.85);
@@ -599,8 +598,8 @@ html[data-embed="admin"] #view-landing [data-view-target="student-kiosk"] { disp
         0 18px 44px -26px rgb(0 0 0 / 0.16);
     animation: landing-float 9s ease-in-out infinite;
 }
-.landing-chip svg { width: calc(var(--w) * var(--u) * 1px); height: calc(var(--h) * var(--u) * 1px); }
-@media (min-width: 1024px) { .landing-chip { --u: 4; } }
+.landing-chip svg { width: 2rem; height: 2rem; }
+@media (min-width: 1024px) { .landing-chip svg { width: 2.75rem; height: 2.75rem; } }
 .landing-chip:nth-of-type(even) { animation-duration: 11s; }
 @keyframes landing-word-in { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes landing-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-9px); } }

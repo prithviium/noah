@@ -145,7 +145,7 @@ Card, TextInput, Badge and DropdownMenu.
 The landing page keeps NOAH's original look on purpose, and its styles apply only inside `#view-landing`:
 - the uppercase **Big Shoulders Display** "NOAH";
 - the faded "Ask / Listen / Grade" words behind it, in **Departure Mono**;
-- pixel icons in frosted chips;
+- line icons in frosted chips (ask, timed, speak, mark, grade, listen);
 - the drifting grey background;
 - the 3D Student/Admin keys with the WebGL hover fill (`js/hero_buttons.js`).
 
