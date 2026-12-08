@@ -85,7 +85,7 @@ class UltronParticleCore {
 
         // 1. Scene & Camera
         this.scene = new THREE.Scene();
-        this.scene.fog = new THREE.FogExp2(0xf4f4f4, 0.0007);
+        this.scene.fog = new THREE.FogExp2(0x0d0d0d, 0.0007);
 
         this.camera = new THREE.PerspectiveCamera(this._fovForAspect(width / height), width / height, 0.1, 2000);
         // Pulled back further than the original boxed layout (was 95) — the
@@ -163,7 +163,7 @@ class UltronParticleCore {
                 (Math.random() - 0.5) * 80,
                 (Math.random() - 0.5) * 80
             ));
-            this.instancedMesh.setColorAt(i, this.color.setHex(0x3b82f6));
+            this.instancedMesh.setColorAt(i, this.color.setHex(0xc7c7c7));
         }
     }
 
@@ -255,7 +255,7 @@ class UltronParticleCore {
                     base.z + Math.sin(time * 0.1 + seed * 2) * 4
                 );
                 // Dim slate mist — background texture, not the main figure.
-                this.color.setHSL(0, 0,  0.55 + 0.06 * Math.sin(time * 0.5 + seed));
+                this.color.setHSL(0, 0, 0.26 + 0.06 * Math.sin(time * 0.5 + seed));
             } else {
                 // NOAH's neural core — a Fibonacci-lattice shell that breathes,
                 // ripples with a signal wave, and turns as a rigid body, ported
@@ -295,16 +295,16 @@ class UltronParticleCore {
 
                 this.target.set(rx, py, rz);
 
-                // Deep blue-slate ink on the glass at rest; the single azure accent
-                // (#1C64F2, hue ~0.617) only asserts itself while NOAH is
-                // speaking — accent marks what is live, nothing else.
+                // Grey-white points on the black page at rest; NOAH's orange
+                // (#FE5A40, hue ~0.024) shows only while NOAH is speaking:
+                // the accent marks what is live, nothing else.
                 const pulse = 0.5 + 0.5 * Math.sin(time * 4 + theta * 3);
                 if (this.mode === 'listening') {
-                    this.color.setHSL(0, 0, 0.1 + pulse * 0.14);
+                    this.color.setHSL(0, 0, 0.72 + pulse * 0.2);
                 } else if (this.mode === 'speaking') {
-                    this.color.setHSL(0, 0, 0.30 + pulse * 0.1);
+                    this.color.setHSL(0.024, 0.99, 0.56 + pulse * 0.1);
                 } else {
-                    this.color.setHSL(0, 0, 0.1 + pulse * 0.1);
+                    this.color.setHSL(0, 0, 0.5 + pulse * 0.15);
                 }
             }
 

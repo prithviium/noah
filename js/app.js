@@ -879,9 +879,9 @@ class AppController {
         }
     }
 
-    // Accuracy -> red / amber / green, interpolated between Astryx data colours (red-4, yellow-5, shamrock-4).
+    // Accuracy -> red / amber / green, the dark theme's status colours (--color-error, --color-text-yellow, --color-success).
     scoreColor(pct) {
-        const BAD = [211, 17, 48], MID = [138, 80, 1], GOOD = [19, 133, 70];
+        const BAD = [255, 107, 94], MID = [232, 176, 75], GOOD = [69, 201, 143];
         const p = Math.min(100, Math.max(0, pct));
         const [from, to, t] = p <= 50 ? [BAD, MID, p / 50] : [MID, GOOD, (p - 50) / 50];
         return `rgb(${from.map((c, k) => Math.round(c + (to[k] - c) * t)).join(',')})`;
@@ -962,14 +962,14 @@ class AppController {
                 <div class="dash-card">
                     <h4 class="eyebrow mb-3">Answers overall</h4>
                     <div class="dash-bar" role="img" aria-label="${correct} correct, ${partial} partial, ${wrong} wrong">
-                        <span style="width:${pct(correct)}%;background:var(--color-data-shamrock-4)"></span>
-                        <span style="width:${pct(partial)}%;background:var(--color-data-yellow-5)"></span>
-                        <span style="width:${pct(wrong)}%;background:var(--color-data-red-4)"></span>
+                        <span style="width:${pct(correct)}%;background:var(--color-success)"></span>
+                        <span style="width:${pct(partial)}%;background:var(--color-text-yellow)"></span>
+                        <span style="width:${pct(wrong)}%;background:var(--color-error)"></span>
                     </div>
                     <dl class="mt-4 grid grid-cols-3 gap-3 text-sm">
-                        <div><dt class="eyebrow">Correct</dt><dd class="dash-stat-sm" style="color:var(--color-data-shamrock-4)">${correct}</dd></div>
-                        <div><dt class="eyebrow">Partial</dt><dd class="dash-stat-sm" style="color:var(--color-data-yellow-5)">${partial}</dd></div>
-                        <div><dt class="eyebrow">Wrong</dt><dd class="dash-stat-sm" style="color:var(--color-data-red-4)">${wrong}</dd></div>
+                        <div><dt class="eyebrow">Correct</dt><dd class="dash-stat-sm" style="color:var(--color-success)">${correct}</dd></div>
+                        <div><dt class="eyebrow">Partial</dt><dd class="dash-stat-sm" style="color:var(--color-text-yellow)">${partial}</dd></div>
+                        <div><dt class="eyebrow">Wrong</dt><dd class="dash-stat-sm" style="color:var(--color-error)">${wrong}</dd></div>
                     </dl>
                     <h4 class="eyebrow mb-3 mt-6">Fix these first</h4>
                     ${topics.length
@@ -1424,7 +1424,7 @@ class AppController {
                 : gradeResult.status === 'partially_correct'
                     ? { box: 'border-accent/30 bg-accent-wash', badge: 'pill pill-accent' }
                     : { box: 'border-line bg-sunken', badge: 'pill' };
-            feedbackAlert.className = `mt-4 rounded-xl border p-4 ${tone.box}`;
+            feedbackAlert.className = `mt-4 rounded-frame border p-4 ${tone.box}`;
             feedbackAlert.innerHTML = `
                 <p class="mb-2 flex flex-wrap items-center gap-2">
                     <span class="eyebrow">NOAH verdict</span>
@@ -1829,7 +1829,7 @@ class AppController {
 
     analyticsHtml(d) {
         if (!d.sittings) return '<p class="text-sm text-muted">No one has finished this paper yet.</p>';
-        const bar = pct => `<span class="inline-block h-1.5 w-24 overflow-hidden rounded-full bg-line align-middle"><span class="block h-full" style="width:${pct}%;background:${this.scoreColor(pct)}"></span></span>`;
+        const bar = pct => `<span class="inline-block h-1.5 w-24 overflow-hidden rounded-xs bg-line align-middle"><span class="block h-full" style="width:${pct}%;background:${this.scoreColor(pct)}"></span></span>`;
         return `
             <p class="mb-4 text-sm text-muted">${this.esc(d.sittings)} finished ${d.sittings === 1 ? 'sitting' : 'sittings'} · class average <span class="text-ink">${this.esc(d.averagePercent ?? 0)}%</span>.
                 Teacher-adjusted grades are included.</p>
@@ -1854,7 +1854,7 @@ class AppController {
 
     topicsHtml(d) {
         if (!d.sittings) return '<p class="text-sm text-muted">No one has finished this paper yet.</p>';
-        const bar = pct => `<span class="inline-block h-1.5 w-24 overflow-hidden rounded-full bg-line align-middle"><span class="block h-full" style="width:${pct}%;background:${this.scoreColor(pct)}"></span></span>`;
+        const bar = pct => `<span class="inline-block h-1.5 w-24 overflow-hidden rounded-xs bg-line align-middle"><span class="block h-full" style="width:${pct}%;background:${this.scoreColor(pct)}"></span></span>`;
         return `
             <div class="relative overflow-x-auto">
                 <table class="w-full table-fixed text-left text-sm min-w-[520px]">
