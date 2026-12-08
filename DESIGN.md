@@ -15,6 +15,7 @@ colors:
   accent: "#FFFFFF"
   on-accent: "#0D0D0D"
   noah-orange: "#FE5A40"
+  button-wipe: "#6C35F5"
   neutral-fill: "rgb(255 255 255 / 0.06)"
   overlay: "rgb(0 0 0 / 0.72)"
   ok: "#45C98F"
@@ -126,10 +127,12 @@ draws its own `.btn`, `.panel`, `.field`, `.pill`, `.menu` classes.
 ## Components
 
 - **Buttons** (`.btn`): 40px tall, 20px side padding, 15px medium text, 2px radius, 1px border slot.
-  - `.btn-primary` white with black text; hover `#D9D9D9`.
-  - `.btn-outline` black with a 1px white outline; hover a 10% white wash.
+  - `.btn-primary` white with black text. `.btn-outline` black with a 1px white outline.
+  - Both take Render's **button wipe** in purple (`--button-wipe`, `#6C35F5`): on hover, keyboard
+    focus or press a purple fill (`::before`) sweeps in from the left in 150ms and the label turns
+    white; on leave it sweeps out to the right. The outline's border turns purple with it.
   - `.btn-danger` a muted red wash.
-  - Pressing scales to 0.98. Disabled drops to 50% opacity.
+  - Pressing scales to 0.96, as on Render. Disabled drops to 50% opacity.
 - **Cards** (`.panel`): `#111` with a hairline and 4px radius. Dialogs and menus get a hairline ring and a
   dark falloff (`--shadow-high`, `--shadow-med`), not a soft grey shadow. The modal backdrop is 72% black.
 - **Inputs** (`.field`): `#121212`, `#3A3A3A` border, 2px radius. Focus turns the border white, no glow.
@@ -162,6 +165,10 @@ and the two `data-view-target="student-kiosk"` / `"staff-dashboard"` buttons (th
 
 - 150ms on `cubic-bezier(0.4, 0, 0.2, 1)` for colour and press; views fade in with a small rise.
 - Landing: staggered reveal, then the exam card's loop. With reduced motion the card shows question 3 finished.
+- "How it works" and "For teachers" in the top bar glide to their sections (`scroll-behavior: smooth`).
+- Below the hero, every `[data-scroll]` item (labels, headings, grid cells, the closing buttons) rises
+  18px into place the first time it scrolls into view, staggered by `--d` across a row
+  (`js/landing_motion.js`). Nothing is hidden without JS or with reduced motion.
 - Reduced motion turns all of it off and shows the finished card.
 
 ## Do and don't
@@ -171,4 +178,4 @@ and the two `data-view-target="student-kiosk"` / `"staff-dashboard"` buttons (th
 - **Do** use mono for anything a machine would print: IDs, scores, dates, timers, table heads.
 - **Don't** add soft shadows, blur, glass or rounded pills; use a hairline.
 - **Don't** fill pages or buttons with orange; it marks what is live.
-- **Don't** use Render's purple, logo, fonts or copy.
+- **Don't** use Render's purple anywhere but the button wipe, nor its logo, fonts or copy.

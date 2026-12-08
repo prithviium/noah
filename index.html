@@ -106,20 +106,20 @@
             </div>
 
             <div id="how-it-works" class="relative mx-auto w-full max-w-7xl scroll-mt-4 border-t border-line px-5 py-20 sm:px-8 lg:py-28">
-                <p class="eyebrow">How it works</p>
-                <h2 class="landing-h2 mt-4">Three steps, all spoken.</h2>
+                <p data-scroll class="eyebrow">How it works</p>
+                <h2 data-scroll style="--d:1" class="landing-h2 mt-4">Three steps, all spoken.</h2>
                 <ol class="landing-grid mt-12 sm:grid-cols-3">
-                    <li class="landing-cell">
+                    <li data-scroll style="--d:2" class="landing-cell">
                         <span class="font-mono text-sm text-[var(--noah-orange)]">01</span>
                         <h3 class="mt-10 text-xl font-medium tracking-[-0.02em]">Ask</h3>
                         <p class="mt-2 text-[0.9375rem] leading-relaxed text-muted">NOAH reads each question aloud, in English or Hindi, one at a time and against the clock.</p>
                     </li>
-                    <li class="landing-cell">
+                    <li data-scroll style="--d:3" class="landing-cell">
                         <span class="font-mono text-sm text-[var(--noah-orange)]">02</span>
                         <h3 class="mt-10 text-xl font-medium tracking-[-0.02em]">Listen</h3>
                         <p class="mt-2 text-[0.9375rem] leading-relaxed text-muted">The student answers by speaking. Their words appear on screen as they talk, and they can type instead.</p>
                     </li>
-                    <li class="landing-cell">
+                    <li data-scroll style="--d:4" class="landing-cell">
                         <span class="font-mono text-sm text-[var(--noah-orange)]">03</span>
                         <h3 class="mt-10 text-xl font-medium tracking-[-0.02em]">Grade</h3>
                         <p class="mt-2 text-[0.9375rem] leading-relaxed text-muted">Each answer is marked the moment it ends, with the topics the student should go back to.</p>
@@ -128,22 +128,22 @@
             </div>
 
             <div id="for-teachers" class="relative mx-auto w-full max-w-7xl scroll-mt-4 border-t border-line px-5 py-20 sm:px-8 lg:py-28">
-                <p class="eyebrow">For teachers</p>
-                <h2 class="landing-h2 mt-4">Everything a teacher needs, on one page.</h2>
+                <p data-scroll class="eyebrow">For teachers</p>
+                <h2 data-scroll style="--d:1" class="landing-h2 mt-4">Everything a teacher needs, on one page.</h2>
                 <ul class="landing-grid mt-12 sm:grid-cols-2">
-                    <li class="landing-cell">
+                    <li data-scroll style="--d:2" class="landing-cell">
                         <h3 class="text-lg font-medium tracking-[-0.02em]">Upload any paper</h3>
                         <p class="mt-2 text-[0.9375rem] leading-relaxed text-muted">Drop in a PDF or a photo of a question paper. NOAH reads it and turns it into an oral exam.</p>
                     </li>
-                    <li class="landing-cell">
+                    <li data-scroll style="--d:3" class="landing-cell">
                         <h3 class="text-lg font-medium tracking-[-0.02em]">English and Hindi</h3>
                         <p class="mt-2 text-[0.9375rem] leading-relaxed text-muted">Choose the paper&rsquo;s language, and NOAH asks, listens and grades in it.</p>
                     </li>
-                    <li class="landing-cell">
+                    <li data-scroll style="--d:4" class="landing-cell">
                         <h3 class="text-lg font-medium tracking-[-0.02em]">Every score as it lands</h3>
                         <p class="mt-2 text-[0.9375rem] leading-relaxed text-muted">Submissions, class averages and weak topics update as students finish. Export it all as CSV.</p>
                     </li>
-                    <li class="landing-cell">
+                    <li data-scroll style="--d:5" class="landing-cell">
                         <h3 class="text-lg font-medium tracking-[-0.02em]">Review and retakes</h3>
                         <p class="mt-2 text-[0.9375rem] leading-relaxed text-muted">Open any answer to check how it was marked, and approve a retake when a student needs one.</p>
                     </li>
@@ -151,8 +151,8 @@
             </div>
 
             <div class="relative mx-auto flex w-full max-w-7xl flex-col items-start gap-8 border-t border-line px-5 py-20 sm:px-8 lg:flex-row lg:items-end lg:justify-between lg:py-28">
-                <h2 class="landing-h2 max-w-[14ch]">Ready when your class is.</h2>
-                <div class="flex flex-wrap gap-3">
+                <h2 data-scroll style="--d:1" class="landing-h2 max-w-[14ch]">Ready when your class is.</h2>
+                <div data-scroll style="--d:2" class="flex flex-wrap gap-3">
                     <button type="button" data-view-target="student-kiosk" class="btn btn-primary">Student portal<svg viewBox="0 0 16 16" class="size-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button>
                     <button type="button" data-view-target="staff-dashboard" class="btn btn-outline">Admin</button>
                 </div>
@@ -770,6 +770,7 @@
     <script src="js/voice_engine.js"></script>
     <script type="module" src="js/audio_visualizer.js"></script>
     <script src="js/exam_card.js" defer></script>
+    <script src="js/landing_motion.js" defer></script>
     <script src="js/app.js"></script>
 </body>
 </html>

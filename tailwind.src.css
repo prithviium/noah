@@ -62,6 +62,7 @@
     html[data-astryx-theme="stone"] {
         color-scheme: dark;
         --noah-orange: #FE5A40;
+        --button-wipe: #6C35F5; /* the button hover/press fill, Render's purple */
         --font-family-body: "Inter Tight", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
         --font-family-heading: var(--font-family-body);
         --font-family-code: "JetBrains Mono", "SF Mono", Monaco, Consolas, monospace;
@@ -233,11 +234,30 @@
         font-weight: var(--font-weight-medium);
         cursor: pointer;
         white-space: nowrap;
-        transition-property: background-color, color, opacity, transform;
+        transition-property: background-color, border-color, color, opacity, transform;
         transition-duration: var(--duration-fast);
         transition-timing-function: var(--ease-standard);
     }
-    .btn:active:not(:disabled) { transform: scale(0.98); }
+    .btn:active:not(:disabled) { transform: scale(0.96); }
+    /* Render's button wipe, in its purple: a fill sweeps in from the left on hover, focus
+       or press and sweeps out to the right on leave; the label turns white over it. */
+    .btn-primary, .btn-outline { position: relative; isolation: isolate; overflow: hidden; }
+    .btn-primary::before, .btn-outline::before {
+        content: "";
+        position: absolute;
+        inset: -1px;
+        z-index: -1;
+        background: var(--button-wipe);
+        transform: scaleX(0);
+        transform-origin: right;
+        transition: transform var(--duration-fast) var(--ease-standard);
+    }
+    :is(.btn-primary, .btn-outline):is(:hover, :focus-visible, :active):not(:disabled)::before {
+        transform: scaleX(1);
+        transform-origin: left;
+    }
+    :is(.btn-primary, .btn-outline):is(:hover, :focus-visible, :active):not(:disabled) { color: #fff; }
+    .btn-outline:is(:hover, :focus-visible, :active):not(:disabled) { border-color: var(--button-wipe); }
     .btn:disabled { opacity: 0.5; cursor: not-allowed; }
     /* A chevron in a menu button turns over while its menu is open. */
     .btn > svg.chev { transition: transform var(--duration-fast) var(--ease-standard); }
@@ -248,9 +268,7 @@
         color: var(--color-on-accent);
         background-color: var(--color-accent);
     }
-    .btn-primary:hover:not(:disabled), .glass-ink:hover {
-        background-color: #D9D9D9;
-    }
+    .glass-ink:hover { background-color: #D9D9D9; }
 
     /* Secondary: the page's black with a 1px white outline. */
     .btn-outline, .btn-danger {
@@ -258,7 +276,6 @@
         background-color: var(--color-background-body);
         border-color: var(--color-text-primary);
     }
-    .btn-outline:hover:not(:disabled) { background-color: var(--color-overlay-pressed); }
     /* Destructive, as Neutral draws it: a muted red fill. */
     .btn-danger { color: var(--color-on-error-muted); background-color: var(--color-error-muted); border-color: transparent; }
     .btn-danger:hover:not(:disabled) { background-color: color-mix(in oklab, var(--color-error-muted) 80%, var(--color-error)); }
@@ -396,7 +413,7 @@
         .menu:not(.hidden), #kioskFeedbackAlert:not(.hidden),
         #view-student-kiosk:not(.hidden), #view-staff-dashboard:not(.hidden),
         #adminStudentPage:not(.hidden), #adminMain:not(.hidden), #examResultStep:not(.hidden), #studentDetailStep:not(.hidden) { animation: none; }
-        .btn, .btn > svg.chev, .menu-option { transition: none; }
+        .btn, .btn > svg.chev, .menu-option, .btn::before { transition: none; }
         .btn:active:not(:disabled) { transform: none; }
         .spinner { animation-duration: 2.4s; }
         .skel, .animate-ping { animation: none; }
@@ -628,3 +645,17 @@ html[data-embed="admin"] #view-landing [data-view-target="student-kiosk"] { disp
 }
 @keyframes caret { 50% { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .typing::after { animation: none; } }
+
+/* Landing links (How it works, For teachers) glide to their section. */
+@media (prefers-reduced-motion: no-preference) {
+    html { scroll-behavior: smooth; }
+}
+/* Scroll-in: js/landing_motion.js marks [data-scroll] items and adds .is-in as each
+   reaches the viewport; --d staggers items in the same row. Without JS nothing is hidden. */
+.scroll-ready [data-scroll] {
+    opacity: 0;
+    transform: translateY(18px);
+    transition: opacity 600ms cubic-bezier(0.22, 1, 0.36, 1), transform 600ms cubic-bezier(0.22, 1, 0.36, 1);
+    transition-delay: calc(var(--d, 0) * 90ms);
+}
+.scroll-ready [data-scroll].is-in { opacity: 1; transform: none; }
