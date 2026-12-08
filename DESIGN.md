@@ -147,8 +147,8 @@ A Render-style hero, two columns on desktop, stacked on a phone:
 - a mono eyebrow with an orange dot, "Ask · Listen · Grade";
 - the headline "Exams you answer out loud." (`.hero-title`), a grey subline, then two buttons:
   **Student portal** (primary) and **Admin** (outline);
-- a live-looking **exam card** (`.exam-card`, decorative, `aria-hidden`): question 3 of 8 with a green
-  "Live" pill and timer, the question, the spoken answer writing itself in word by word beside orange
+- a live-looking **exam card** (`.exam-card`, decorative, `aria-hidden`): question 3 of 8 with a
+  timer, the question, the spoken answer writing itself in word by word beside orange
   voice bars, then a grade row that fades in and fills to 9/10;
 - one faint orange mist behind the card (`.hero-glow`), the counterpart of Render's purple light.
 
@@ -158,7 +158,7 @@ and the two `data-view-target="student-kiosk"` / `"staff-dashboard"` buttons (th
 ## Motion
 
 - 150ms on `cubic-bezier(0.4, 0, 0.2, 1)` for colour and press; views fade in with a small rise.
-- Landing: staggered reveal, the transcript types in, the grade fills, the voice bars and "Live" dot pulse.
+- Landing: staggered reveal, the transcript types in, the grade fills, the voice bars pulse.
 - Reduced motion turns all of it off and shows the finished card.
 
 ## Do and don't

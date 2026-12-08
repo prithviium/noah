@@ -593,14 +593,6 @@ html[data-embed="admin"] #view-landing [data-view-target="student-kiosk"] { disp
     border-radius: var(--radius-container);
     box-shadow: var(--shadow-high);
 }
-.live-dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: currentColor;
-    animation: live-blink 1.6s ease-in-out infinite;
-}
-@keyframes live-blink { 50% { opacity: 0.3; } }
 /* The voice level: 28 thin bars breathing at different rates. */
 .wave { display: flex; align-items: center; gap: 2px; height: 16px; }
 .wave i {
@@ -624,7 +616,7 @@ html[data-embed="admin"] #view-landing [data-view-target="student-kiosk"] { disp
 .exam-grade-bar { width: 0; animation: grade-fill 0.6s cubic-bezier(0.4, 0, 0.2, 1) 5.2s forwards; }
 @keyframes grade-fill { to { width: 90%; } }
 @media (prefers-reduced-motion: reduce) {
-    .live-dot, .wave i { animation: none; }
+    .wave i { animation: none; }
     .exam-transcript span, .exam-grade { animation: none; opacity: 1; }
     .exam-grade-bar { animation: none; width: 90%; }
 }
