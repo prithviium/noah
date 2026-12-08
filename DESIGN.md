@@ -24,11 +24,17 @@ colors:
   bad-wash: "rgb(255 107 94 / 0.12)"
   partial: "#E8B04B"
 typography:
-  hero:
+  hero-noah:
     fontFamily: "'Inter Tight', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
-    fontSize: "clamp(2.75rem, 6.4vw, 4.5rem)"
+    fontSize: "39.6cqw"
     fontWeight: 500
-    lineHeight: 1
+    lineHeight: 0.78
+    letterSpacing: "-0.06em"
+  section-title:
+    fontFamily: "'Inter Tight', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
+    fontSize: "clamp(2rem, 4.4vw, 3.25rem)"
+    fontWeight: 500
+    lineHeight: 1.05
     letterSpacing: "-0.03em"
   headline:
     fontFamily: "'Inter Tight', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif"
@@ -145,21 +151,43 @@ draws its own `.btn`, `.panel`, `.field`, `.pill`, `.menu` classes.
 
 ## Landing page
 
-A Render-style hero, two columns on desktop, stacked on a phone:
-- a hairline top strip: "NOAH" left, "AI oral examiner" in mono right;
-- a mono eyebrow with an orange dot, "Ask · Listen · Grade";
-- the headline "Exams you answer out loud." (`.hero-title`), a grey subline, then two buttons:
-  **Student portal** (primary) and **Admin** (outline);
-- a live-looking **exam card** (`.exam-card`, decorative, `aria-hidden`), played on a loop by
+One long page, `max-w-7xl` wide, each part separated by a full-width hairline.
+
+**Top bar** (`<nav>`, hairline under it): "NOAH" left; "How it works" and "For teachers" links in
+the middle (hidden on phones), which glide to their sections; "AI oral examiner" in mono right.
+
+**Hero**, at least one screen tall on desktop, two columns (`1.25fr 1fr`), stacked on a phone:
+- Left, `#landingHeroContent` (`.hero-left`):
+  - a giant **"NOAH"** (`h1.hero-noah`), Inter Tight 500, tracking −6%, line height 0.78. The column
+    is a size container and the word's size is `39.6cqw`, so it always spans the whole column, the
+    left half of the hero at desktop widths and the full width on a phone. A −0.05em left margin
+    lines the N's stem up with the text below. Change the width with the column, not the font size;
+  - "Exams you answer out loud." (24–32px, 500) and one grey line, "NOAH asks, listens and grades on
+    the spot.";
+  - **Student portal** (primary, with an arrow) and **Admin** (outline).
+- Right, a live-looking **exam card** (`.exam-card`, decorative, `aria-hidden`), played on a loop by
   `js/exam_card.js` over two questions (3: sky, graded 9/10 Correct; 4: plants, 6/10 Partly correct):
   NOAH types the question, the student's answer arrives word by word with breaths at commas while
   32 orange voice bars move unevenly (each bar on its own random clock), then the grade fills, and
   the card clears for the next question. Both texts sit invisibly in the card (`.stack > .ghost`)
-  so it keeps one height. Questions and answers live in the script's `QUESTIONS` list;
-- one faint orange mist behind the card (`.hero-glow`), the counterpart of Render's purple light.
+  so it keeps one height. Questions and answers live in the script's `QUESTIONS` list.
+- One faint orange mist behind the card (`.hero-glow`), one screen tall, the counterpart of
+  Render's purple light.
+
+**Sections below the hero**, each a mono eyebrow, a section title (`.landing-h2`), then a ruled grid
+(`.landing-grid` of `.landing-cell`s: cells share 1px hairlines with no gaps or shadows, and a 2% white
+wash on hover):
+- **How it works** (`#how-it-works`): "Three steps, all spoken." Three cells, numbered 01–03 in
+  orange mono: Ask, Listen, Grade. One column on a phone.
+- **For teachers** (`#for-teachers`): "Everything a teacher needs, on one page." Four cells, two by
+  two: Upload any paper, English and Hindi, Every score as it lands, Review and retakes. Keep every
+  claim to something NOAH already does.
+- **Closing call**: "Ready when your class is." left, the Student portal and Admin buttons right
+  (stacked on a phone).
 
 App hooks the markup must keep: `#landingHeroContent`, the `[data-reveal]` items (Motion staggers them),
-and the two `data-view-target="student-kiosk"` / `"staff-dashboard"` buttons (the embed CSS hides one).
+and the `data-view-target="student-kiosk"` / `"staff-dashboard"` buttons, which appear in the hero and
+again in the closing call (the embed CSS hides one role's buttons).
 
 ## Motion
 
