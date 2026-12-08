@@ -593,30 +593,38 @@ html[data-embed="admin"] #view-landing [data-view-target="student-kiosk"] { disp
     border-radius: var(--radius-container);
     box-shadow: var(--shadow-high);
 }
-/* The voice level: 28 thin bars breathing at different rates. */
-.wave { display: flex; align-items: center; gap: 2px; height: 16px; }
+/* The voice level: 32 thin bars. js/exam_card.js sets each bar's height every
+   frame from an uneven, speech-like signal; at rest they sit low and flat. */
+.wave { display: flex; align-items: center; gap: 2px; height: 18px; }
 .wave i {
     width: 2px;
     height: 100%;
     background: var(--noah-orange);
     border-radius: 1px;
+    transform: scaleY(0.12);
     transform-origin: center;
-    animation: wave 1.1s ease-in-out infinite alternate;
-    animation-delay: calc(var(--b) * -137ms);
 }
-@keyframes wave { from { transform: scaleY(0.15); } to { transform: scaleY(1); } }
-/* The answer writes itself in, word by word, then the grade fills. */
-.exam-transcript span {
-    opacity: 0;
-    animation: word-in 0.25s ease-out forwards;
-    animation-delay: calc(0.6s + var(--i) * 0.11s);
+/* Both questions' texts sit invisibly in the same grid cell as the live text,
+   so the card keeps the height of the longest and never jumps while typing. */
+.stack { display: grid; }
+.stack > * { grid-area: 1 / 1; }
+.stack > .ghost { visibility: hidden; }
+.exam-step { transition: opacity 300ms var(--ease-standard); }
+.exam-step.is-dim { opacity: 0.35; }
+.exam-step.is-off { opacity: 0; }
+.exam-grade-bar { transition: width 700ms cubic-bezier(0.4, 0, 0.2, 1), background-color 150ms; background: var(--color-success); }
+.exam-grade-bar.is-partial { background: var(--color-text-yellow); }
+.pill-partial { background: var(--color-background-yellow); color: var(--color-text-yellow); }
+/* A caret at the end of whatever is being typed. */
+.typing::after {
+    content: "";
+    display: inline-block;
+    width: 1px;
+    height: 1em;
+    margin-left: 1px;
+    vertical-align: -0.12em;
+    background: currentColor;
+    animation: caret 1s steps(1) infinite;
 }
-@keyframes word-in { to { opacity: 1; } }
-.exam-grade { opacity: 0; animation: word-in 0.3s ease-out 5s forwards; }
-.exam-grade-bar { width: 0; animation: grade-fill 0.6s cubic-bezier(0.4, 0, 0.2, 1) 5.2s forwards; }
-@keyframes grade-fill { to { width: 90%; } }
-@media (prefers-reduced-motion: reduce) {
-    .wave i { animation: none; }
-    .exam-transcript span, .exam-grade { animation: none; opacity: 1; }
-    .exam-grade-bar { animation: none; width: 90%; }
-}
+@keyframes caret { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .typing::after { animation: none; } }

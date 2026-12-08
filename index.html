@@ -66,38 +66,39 @@
                 <div id="landingHeroContent" class="hero-left relative z-10 flex min-w-0 flex-col items-start">
                     <h1 data-reveal class="hero-noah">NOAH</h1>
                     <p data-reveal class="mt-6 text-[clamp(1.5rem,2.6vw,2rem)] font-medium leading-tight tracking-[-0.02em]">Exams you answer out loud.</p>
-                    <p data-reveal class="mt-3 max-w-[32rem] text-lg leading-[1.45] text-muted">NOAH reads each question aloud, listens to the student&rsquo;s spoken answer and grades it the moment they finish. Teachers see every score as it lands.</p>
+                    <p data-reveal class="mt-3 max-w-[32rem] text-lg leading-[1.45] text-muted">NOAH asks, listens and grades on the spot.</p>
                     <div data-reveal class="mt-8 flex flex-wrap gap-3">
                         <button type="button" data-view-target="student-kiosk" class="btn btn-primary">Student portal<svg viewBox="0 0 16 16" class="size-4" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="square" aria-hidden="true"><path d="M3 8h10M9 4l4 4-4 4"/></svg></button>
                         <button type="button" data-view-target="staff-dashboard" class="btn btn-outline">Admin</button>
                     </div>
                 </div>
 
-                <!-- A live-looking exam card: question, spoken answer, grade. Decorative. -->
-                <div class="exam-card" aria-hidden="true">
+                <!-- A live-looking exam card: NOAH asks, the student answers, NOAH grades; two
+                     questions on a loop (js/exam_card.js). Without it, question 3 stays finished. Decorative. -->
+                <div class="exam-card" id="examCard" aria-hidden="true">
                     <div class="flex items-center justify-between border-b border-line px-5 py-3">
-                        <span class="font-mono text-xs uppercase tracking-[0.04em] text-muted">Question 3 of 8</span>
-                        <span class="font-mono text-xs text-muted">01:42</span>
+                        <span class="font-mono text-xs uppercase tracking-[0.04em] text-muted">Question <span data-card="num">3</span> of 8</span>
+                        <span class="font-mono text-xs text-muted" data-card="timer">01:42</span>
                     </div>
-                    <div class="px-5 pt-5">
+                    <div class="exam-step px-5 pt-5" data-card="ask">
                         <p class="font-mono text-[0.6875rem] uppercase tracking-[0.04em] text-muted">NOAH asks</p>
-                        <p class="mt-2 text-xl font-medium leading-snug tracking-[-0.01em]">Why does the sky look blue during the day?</p>
+                        <p class="stack mt-2 text-xl font-medium leading-snug tracking-[-0.01em]"><span class="ghost">Why does the sky look blue during the day?</span><span class="ghost">What does a plant need to make its own food?</span><span data-card="question">Why does the sky look blue during the day?</span></p>
                     </div>
-                    <div class="mx-5 mt-5 border border-line bg-[var(--color-background-body)] p-4" style="border-radius:var(--radius-element)">
+                    <div class="exam-step mx-5 mt-5 border border-line bg-[var(--color-background-body)] p-4" style="border-radius:var(--radius-element)" data-card="answer-box">
                         <div class="flex items-center justify-between">
                             <p class="font-mono text-[0.6875rem] uppercase tracking-[0.04em] text-muted">Student answers</p>
-                            <span class="wave"><i style="--b:0"></i><i style="--b:1"></i><i style="--b:2"></i><i style="--b:3"></i><i style="--b:4"></i><i style="--b:5"></i><i style="--b:6"></i><i style="--b:7"></i><i style="--b:8"></i><i style="--b:9"></i><i style="--b:10"></i><i style="--b:11"></i><i style="--b:12"></i><i style="--b:13"></i><i style="--b:14"></i><i style="--b:15"></i><i style="--b:16"></i><i style="--b:17"></i><i style="--b:18"></i><i style="--b:19"></i><i style="--b:20"></i><i style="--b:21"></i><i style="--b:22"></i><i style="--b:23"></i><i style="--b:24"></i><i style="--b:25"></i><i style="--b:26"></i><i style="--b:27"></i></span>
+                            <span class="wave" data-card="wave"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span>
                         </div>
-                        <p class="exam-transcript mt-3 text-sm leading-relaxed text-[var(--color-text-secondary)]"><span style="--i:0">Light </span><span style="--i:1">reaches </span><span style="--i:2">the </span><span style="--i:3">air </span><span style="--i:4">and </span><span style="--i:5">bumps </span><span style="--i:6">into </span><span style="--i:7">tiny </span><span style="--i:8">gas </span><span style="--i:9">molecules. </span><span style="--i:10">Blue </span><span style="--i:11">light </span><span style="--i:12">has </span><span style="--i:13">a </span><span style="--i:14">short </span><span style="--i:15">wavelength, </span><span style="--i:16">so </span><span style="--i:17">it </span><span style="--i:18">gets </span><span style="--i:19">scattered </span><span style="--i:20">much </span><span style="--i:21">more </span><span style="--i:22">than </span><span style="--i:23">red, </span><span style="--i:24">and </span><span style="--i:25">that </span><span style="--i:26">scattered </span><span style="--i:27">blue </span><span style="--i:28">reaches </span><span style="--i:29">our </span><span style="--i:30">eyes </span><span style="--i:31">from </span><span style="--i:32">every </span><span style="--i:33">part </span><span style="--i:34">of </span><span style="--i:35">the </span><span style="--i:36">sky. </span></p>
+                        <p class="stack mt-3 text-sm leading-relaxed text-[var(--color-text-secondary)]"><span class="ghost">Light reaches the air and bumps into tiny gas molecules. Blue light has a short wavelength, so it gets scattered much more than red, and that scattered blue reaches our eyes from every part of the sky.</span><span class="ghost">It needs sunlight and water. The leaves take in the sunlight and use the water to make sugar, and I think they give out oxygen too.</span><span data-card="answer">Light reaches the air and bumps into tiny gas molecules. Blue light has a short wavelength, so it gets scattered much more than red, and that scattered blue reaches our eyes from every part of the sky.</span></p>
                     </div>
-                    <div class="exam-grade mt-5 flex items-center justify-between gap-4 border-t border-line px-5 py-4">
+                    <div class="exam-step mt-5 flex items-center justify-between gap-4 border-t border-line px-5 py-4" data-card="grade">
                         <div class="min-w-0 flex-1">
                             <p class="font-mono text-[0.6875rem] uppercase tracking-[0.04em] text-muted">Graded</p>
-                            <span class="mt-2 block h-1.5 overflow-hidden bg-[var(--color-border)]" style="border-radius:var(--radius-inner)"><span class="exam-grade-bar block h-full bg-[var(--color-success)]"></span></span>
+                            <span class="mt-2 block h-1.5 overflow-hidden bg-[var(--color-border)]" style="border-radius:var(--radius-inner)"><span class="exam-grade-bar block h-full" data-card="bar" style="width:90%"></span></span>
                         </div>
                         <span class="flex items-center gap-3">
-                            <span class="pill pill-ok">Correct</span>
-                            <span class="font-mono text-2xl font-medium tracking-[-0.03em]">9<span class="text-muted">/10</span></span>
+                            <span class="pill pill-ok" data-card="pill">Correct</span>
+                            <span class="font-mono text-2xl font-medium tracking-[-0.03em]"><span data-card="score">9</span><span class="text-muted">/10</span></span>
                         </span>
                     </div>
                 </div>
@@ -768,6 +769,7 @@
     <script src="js/report_pdf.js"></script>
     <script src="js/voice_engine.js"></script>
     <script type="module" src="js/audio_visualizer.js"></script>
+    <script src="js/exam_card.js" defer></script>
     <script src="js/app.js"></script>
 </body>
 </html>

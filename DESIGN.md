@@ -147,9 +147,12 @@ A Render-style hero, two columns on desktop, stacked on a phone:
 - a mono eyebrow with an orange dot, "Ask · Listen · Grade";
 - the headline "Exams you answer out loud." (`.hero-title`), a grey subline, then two buttons:
   **Student portal** (primary) and **Admin** (outline);
-- a live-looking **exam card** (`.exam-card`, decorative, `aria-hidden`): question 3 of 8 with a
-  timer, the question, the spoken answer writing itself in word by word beside orange
-  voice bars, then a grade row that fades in and fills to 9/10;
+- a live-looking **exam card** (`.exam-card`, decorative, `aria-hidden`), played on a loop by
+  `js/exam_card.js` over two questions (3: sky, graded 9/10 Correct; 4: plants, 6/10 Partly correct):
+  NOAH types the question, the student's answer arrives word by word with breaths at commas while
+  32 orange voice bars move unevenly (each bar on its own random clock), then the grade fills, and
+  the card clears for the next question. Both texts sit invisibly in the card (`.stack > .ghost`)
+  so it keeps one height. Questions and answers live in the script's `QUESTIONS` list;
 - one faint orange mist behind the card (`.hero-glow`), the counterpart of Render's purple light.
 
 App hooks the markup must keep: `#landingHeroContent`, the `[data-reveal]` items (Motion staggers them),
@@ -158,7 +161,7 @@ and the two `data-view-target="student-kiosk"` / `"staff-dashboard"` buttons (th
 ## Motion
 
 - 150ms on `cubic-bezier(0.4, 0, 0.2, 1)` for colour and press; views fade in with a small rise.
-- Landing: staggered reveal, the transcript types in, the grade fills, the voice bars pulse.
+- Landing: staggered reveal, then the exam card's loop. With reduced motion the card shows question 3 finished.
 - Reduced motion turns all of it off and shows the finished card.
 
 ## Do and don't
