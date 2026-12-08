@@ -536,18 +536,40 @@ html[data-embed="admin"] #view-landing [data-view-target="student-kiosk"] { disp
    buttons, and a live-looking exam card on a faint orange mist.
    ====================================================================== */
 @layer components {
-    .hero-title {
-        font-size: clamp(2.75rem, 6.4vw, 4.5rem);
-        line-height: 1;
+    /* The left half of the hero is a size container: "NOAH" scales to fill its width. */
+    .hero-left { container-type: inline-size; }
+    .hero-noah {
+        font-size: 39.6cqw;
+        line-height: 0.78;
+        font-weight: var(--font-weight-medium);
+        letter-spacing: -0.06em;
+        margin-left: -0.05em; /* the N's side bearing, so the stem lines up with the text below */
+    }
+    .landing-h2 {
+        font-size: clamp(2rem, 4.4vw, 3.25rem);
+        line-height: 1.05;
         font-weight: var(--font-weight-medium);
         letter-spacing: -0.03em;
-        max-width: 12ch;
     }
+    /* Render's ruled grid: cells share 1px hairlines, no gaps, no shadows. */
+    .landing-grid {
+        display: grid;
+        border-top: 1px solid var(--color-border);
+        border-left: 1px solid var(--color-border);
+    }
+    .landing-cell {
+        padding: var(--spacing-8) var(--spacing-6);
+        border-right: 1px solid var(--color-border);
+        border-bottom: 1px solid var(--color-border);
+        transition: background-color var(--duration-fast) var(--ease-standard);
+    }
+    .landing-cell:hover { background: rgb(255 255 255 / 0.02); }
 }
 /* One soft orange light behind the card, like Render's purple mist. */
 .hero-glow {
     position: absolute;
-    inset: 0;
+    inset: 0 0 auto;
+    height: 100dvh; /* the hero only, not the sections below */
     z-index: 0;
     pointer-events: none;
     overflow: hidden;
